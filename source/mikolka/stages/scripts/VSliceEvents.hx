@@ -321,6 +321,8 @@ class VSliceEvents extends BaseStage {
             case 'ZoomCamera':
                 setIf(data, 'zoom', pick(a, 0));
                 setIf(data, 'mode', pick(a, 1));
+                setIf(data, 'widescreenScaleX', pick(a, 2));
+                setIf(data, 'widescreenScaleY', pick(a, 3));
                 setIf(data, 'duration', pick(b, 0));
                 setEase(data, pick(b, 1));
                 setIf(data, 'mode', pick(b, 2));
