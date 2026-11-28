@@ -93,7 +93,14 @@ class CacheSystem
 	{
 		if (state is states.PlayState || state is states.LoadingState)
 			return;
-		releaseSongAudio();
+		try
+		{
+			releaseSongAudio();
+		}
+		catch (e:Dynamic)
+		{
+			trace('releaseSongAudio failed: $e');
+		}
 	}
 
 	/**
