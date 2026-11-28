@@ -26,6 +26,8 @@ class VSliceEvents extends BaseStage {
             if (!vKey.match(key)) allNumbered = false;
         if (allNumbered)
             keys.sort(function(a:String, b:String):Int return Std.parseInt(a.substr(1)) - Std.parseInt(b.substr(1)));
+        else
+            keys.sort(function(a:String, b:String):Int return a < b ? -1 : (a > b ? 1 : 0));
         return keys;
     }
 
