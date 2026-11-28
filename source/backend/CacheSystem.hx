@@ -220,10 +220,13 @@ class CacheSystem
 		// clear anything not in the tracked assets list
 		for (key in FlxG.bitmap._cache.keys())
 		{
-			if (!currentTrackedAssets.exists(key) && !dumpExclusions.contains(key)){
+			if (!currentTrackedAssets.exists(key) && !dumpExclusions.contains(key))
+			{
+				var graphic:FlxGraphic = FlxG.bitmap.get(key);
+				if (graphic != null && isGraphicShared(graphic))
+					continue;
 
-				destroyGraphic(FlxG.bitmap.get(key));
-				
+				destroyGraphic(graphic);
 			}
 		}
 
@@ -236,8 +239,20 @@ class CacheSystem
 	{
 		if (currentTrackedAssets.exists(key))
 		{
-			localTrackedAssets.push(key);
-			return currentTrackedAssets.get(key);
+			var cached:FlxGraphic = currentTrackedAssets.get(key);
+			if (cached != null && !cached.isDestroyed && cached.bitmap != null)
+			{
+				localTrackedAssets.push(key);
+				return cached;
+			}
+			currentTrackedAssets.remove(key);
+			var oldFile:String = assetFiles.get(key);
+			if (oldFile != null)
+			{
+				assetFiles.remove(key);
+				if (fileKeys.get(oldFile) == key)
+					fileKeys.remove(oldFile);
+			}
 		}
 
 		var file:String = resolveTexturePath(key, parentFolder);
@@ -245,7 +260,7 @@ class CacheSystem
 		if (sibling != null && sibling != key && currentTrackedAssets.exists(sibling))
 		{
 			var shared:FlxGraphic = currentTrackedAssets.get(sibling);
-			if (shared != null && shared.bitmap != null)
+			if (shared != null && !shared.isDestroyed && shared.bitmap != null)
 			{
 				currentTrackedAssets.set(key, shared);
 				assetFiles.set(key, file);
