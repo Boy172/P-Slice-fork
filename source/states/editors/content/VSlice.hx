@@ -316,20 +316,71 @@ class VSlice
 		}
 	}
 
-	static final focusKeys:Array<String> = ['char', 'x', 'y', 'duration', 'ease', 'easeDir'];
+	static final eventKeys:Map<String, Array<String>> = [
+		'FocusCamera' => ['char', 'x', 'y', 'duration', 'ease', 'easeDir'],
+		'ZoomCamera' => ['zoom', 'duration', 'mode', 'ease', 'easeDir', 'widescreenScaleX', 'widescreenScaleY'],
+		'ScrollSpeed' => ['scroll', 'duration', 'ease', 'easeDir', 'strumline', 'absolute'],
+		'PlayAnimation' => ['target', 'anim', 'force'],
+		'SetHealthIcon' => ['char', 'id']
+	];
 
-	static function focusFields(value:Dynamic):Array<Dynamic>
+	static function easeText(value:Dynamic, fallback:String):String
 	{
-		for (key in Reflect.fields(value))
-			if(!focusKeys.contains(key) || !isSimple(Reflect.field(value, key))) return null;
-
-		var ease:String = fieldText(value, 'ease', 'CLASSIC');
+		var ease:String = fieldText(value, 'ease', fallback);
 		var upper:String = ease.toUpperCase();
 		if(upper != 'CLASSIC' && upper != 'INSTANT' && upper != 'LINEAR' && !easePattern.match(ease))
 			ease += fieldText(value, 'easeDir', 'In');
+		return ease;
+	}
 
-		var target:String = [fieldText(value, 'char', '0'), fieldText(value, 'x', '0'), fieldText(value, 'y', '0')].join(',');
-		return ['FocusCamera', target, fieldText(value, 'duration', '4') + ',' + ease];
+	static function joinKept(parts:Array<String>):String
+	{
+		var last:Int = parts.length - 1;
+		while(last >= 0 && parts[last] == null) last--;
+		return [for (i in 0...last + 1) parts[i] == null ? 'X' : parts[i]].join(',');
+	}
+
+	static function optionalField(value:Dynamic, key:String):String
+	{
+		return Reflect.hasField(value, key) && Reflect.field(value, key) != null ? Std.string(Reflect.field(value, key)) : null;
+	}
+
+	static function scaleText(value:Dynamic, key:String):String
+	{
+		var text:String = optionalField(value, key);
+		if(text == null || numeric(text, 0) == 0) return null;
+		return text;
+	}
+
+	static function commaFields(name:String, value:Dynamic):Array<Dynamic>
+	{
+		var allowed:Array<String> = eventKeys.get(name);
+		if(allowed == null) return null;
+		for (key in Reflect.fields(value))
+			if(!allowed.contains(key) || !isSimple(Reflect.field(value, key))) return null;
+
+		switch(name)
+		{
+			case 'FocusCamera':
+				var target:String = [fieldText(value, 'char', '0'), fieldText(value, 'x', '0'), fieldText(value, 'y', '0')].join(',');
+				return [name, target, fieldText(value, 'duration', '4') + ',' + easeText(value, 'CLASSIC')];
+			case 'ZoomCamera':
+				var first:String = joinKept([fieldText(value, 'zoom', '1'), optionalField(value, 'mode'), scaleText(value, 'widescreenScaleX'), scaleText(value, 'widescreenScaleY')]);
+				var second:String = fieldText(value, 'duration', '4') + ',' + easeText(value, 'linear');
+				return [name, first, second];
+			case 'ScrollSpeed':
+				var first:String = [fieldText(value, 'scroll', '1'), fieldText(value, 'duration', '4'), easeText(value, 'linear')].join(',');
+				var absolute:String = optionalField(value, 'absolute');
+				var strumline:String = optionalField(value, 'strumline');
+				if(strumline == null && absolute != null) strumline = 'both';
+				return [name, first, joinKept([strumline, absolute])];
+			case 'PlayAnimation':
+				return [name, fieldText(value, 'target', 'boyfriend'), joinKept([fieldText(value, 'anim', 'idle'), optionalField(value, 'force')])];
+			case 'SetHealthIcon':
+				return [name, fieldText(value, 'char', '0'), fieldText(value, 'id', 'face')];
+			default:
+		}
+		return null;
 	}
 
 	static function eventFields(event:Dynamic):Array<Dynamic>
@@ -355,10 +406,10 @@ class VSlice
 			default:
 		}
 
-		if(isObject && name == 'FocusCamera')
+		if(isObject && fullDataEvents.contains(name))
 		{
-			var focus:Array<Dynamic> = focusFields(value);
-			if(focus != null) return focus;
+			var converted:Array<Dynamic> = commaFields(name, value);
+			if(converted != null) return converted;
 		}
 
 		if(isObject)
