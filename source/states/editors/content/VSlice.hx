@@ -316,6 +316,22 @@ class VSlice
 		}
 	}
 
+	static final focusKeys:Array<String> = ['char', 'x', 'y', 'duration', 'ease', 'easeDir'];
+
+	static function focusFields(value:Dynamic):Array<Dynamic>
+	{
+		for (key in Reflect.fields(value))
+			if(!focusKeys.contains(key) || !isSimple(Reflect.field(value, key))) return null;
+
+		var ease:String = fieldText(value, 'ease', 'CLASSIC');
+		var upper:String = ease.toUpperCase();
+		if(upper != 'CLASSIC' && upper != 'INSTANT' && upper != 'LINEAR' && !easePattern.match(ease))
+			ease += fieldText(value, 'easeDir', 'In');
+
+		var target:String = [fieldText(value, 'char', '0'), fieldText(value, 'x', '0'), fieldText(value, 'y', '0')].join(',');
+		return ['FocusCamera', target, fieldText(value, 'duration', '4') + ',' + ease];
+	}
+
 	static function eventFields(event:Dynamic):Array<Dynamic>
 	{
 		var name:String = event.e;
@@ -337,6 +353,12 @@ class VSlice
 						return ['Set GF Speed', fieldText(value, 'rate', '1'), ''];
 				}
 			default:
+		}
+
+		if(isObject && name == 'FocusCamera')
+		{
+			var focus:Array<Dynamic> = focusFields(value);
+			if(focus != null) return focus;
 		}
 
 		if(isObject)
