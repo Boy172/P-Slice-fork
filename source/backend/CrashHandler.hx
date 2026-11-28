@@ -32,9 +32,49 @@ class CrashHandler
 		trace("done with crash handler");
 	}
 
+	static var crashCount:Int = 0;
+	static var lastCrashTime:Float = 0;
+	static var fallbackField:openfl.text.TextField;
+
+	static function showFallback(message:String):Void
+	{
+		var stage = openfl.Lib.current.stage;
+		if (stage == null)
+			return;
+
+		if (fallbackField == null)
+		{
+			fallbackField = new openfl.text.TextField();
+			fallbackField.defaultTextFormat = new openfl.text.TextFormat('_sans', 20, 0xFFFFFFFF);
+			fallbackField.background = true;
+			fallbackField.backgroundColor = 0xFF4A0000;
+			fallbackField.multiline = true;
+			fallbackField.wordWrap = true;
+			fallbackField.selectable = false;
+			fallbackField.mouseEnabled = false;
+			fallbackField.x = 0;
+			fallbackField.y = 0;
+			fallbackField.width = stage.stageWidth;
+			fallbackField.height = stage.stageHeight;
+			stage.addChild(fallbackField);
+		}
+		fallbackField.text = message;
+	}
+
 	private static function onUncaughtError(e:UncaughtErrorEvent):Void
 	{
 		var errorStack = CallStack.exceptionStack(true);
+
+		var now:Float = haxe.Timer.stamp();
+		crashCount = (now - lastCrashTime < 2) ? crashCount + 1 : 1;
+		lastCrashTime = now;
+		if (crashCount >= 3)
+		{
+			e.preventDefault();
+			showFallback('ERROR REPETIDO AL CAMBIAR DE PANTALLA\n\n' + Std.string(e.error) + '\n\n' + CallStack.toString(errorStack));
+			return;
+		}
+
 		#if FIREBASE_CRASH_HANDLER
 		CrashServer.onCrash();
         Crashlytics.sendCrashData(e.error,errorStack);
