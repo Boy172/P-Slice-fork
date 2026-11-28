@@ -10,6 +10,7 @@ class CustomFadeTransition extends FlxSubState {
 	var transGradient:FlxSprite;
 
 	var duration:Float;
+	var waited:Float = 0;
 	public function new(duration:Float, isTransIn:Bool)
 	{
 		this.duration = duration;
@@ -46,6 +47,13 @@ class CustomFadeTransition extends FlxSubState {
 
 	override function update(elapsed:Float) {
 		super.update(elapsed);
+
+		waited += elapsed;
+		if(waited > duration * 3 + 1)
+		{
+			close();
+			return;
+		}
 
 		final height:Float = FlxG.height * Math.max(camera.zoom, 0.001);
 		final targetPos:Float = transGradient.height + 50 * Math.max(camera.zoom, 0.001);
