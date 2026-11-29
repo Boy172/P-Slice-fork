@@ -109,12 +109,6 @@ class FunkinCamera extends PsychCamera
   override function drawPixels(?frame:FlxFrame, ?pixels:BitmapData, matrix:FlxMatrix, ?transform:ColorTransform, ?blend:BlendMode, ?smoothing:Bool = false,
       ?shader:FlxShader):Void
   {
-    if (blend == null || blend == BlendMode.NORMAL)
-    {
-      super.drawPixels(frame, pixels, matrix, transform, blend, smoothing, shader);
-      return;
-    }
-
     var shouldUseShader:Bool = (!hasKhronosExtension && KHR_BLEND_MODES.contains(blend)) || SHADER_REQUIRED_BLEND_MODES.contains(blend);
 
     if (shouldUseShader)
