@@ -284,7 +284,7 @@ class Main extends Sprite
 		gameObject._customSoundTray = mikolka.vslice.components.FunkinSoundTray;
 
 		addChild(gameObject);
-		FlxG.scaleMode = new FullScreenScaleMode(true);
+		FlxG.scaleMode = new FullScreenScaleMode(false);
 
 		trace("Finishing up..");
 		debugDisplay = new FunkinDebugDisplay(10, 10, 0xFFFFFF);
