@@ -15,7 +15,7 @@ jobs:
     uses: ./.github/workflows/dependencies.yml
     with:
       os: ubuntu-24.04
-      CACHE_NAME: P-Slice.1.0.mobile-cache-flx61
+      CACHE_NAME: P-Slice.1.0.mobile-cache-flx62
       setupScript: sh ./setup/mobile.sh
 
   BuildDesktopCache:
@@ -76,7 +76,7 @@ jobs:
             os: ubuntu-24.04
             exportPath: android
             buildArgs: "android"
-            cacheLibrariesPath: P-Slice.1.0.mobile-cache-flx61
+            cacheLibrariesPath: P-Slice.1.0.mobile-cache-flx62
             artifactName: P-Slice.1.0.android
             cachePath: P-Slice.1.0.build-android
             artifactPath: "export/release/android/bin/app/build/outputs/apk/release/*.apk"
