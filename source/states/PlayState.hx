@@ -1997,12 +1997,9 @@ override public function update(elapsed:Float)
 	}
 	else
 		FlxG.camera.followLerp = 0;
-	final timerA:Float = haxe.Timer.stamp();
 	callOnScripts('onUpdate', [elapsed]);
-	final timerB:Float = haxe.Timer.stamp();
 
 	super.update(elapsed);
-	final timerC:Float = haxe.Timer.stamp();
 
 	setOnScripts('curDecStep', curDecStep);
 	setOnScripts('curDecBeat', curDecBeat);
@@ -2207,9 +2204,7 @@ override public function update(elapsed:Float)
 		lastScriptTotal = scriptTotal;
 		setOnScripts('botPlay', cpuControlled);
 	}
-	final timerD:Float = haxe.Timer.stamp();
 	callOnScripts('onUpdatePost', [elapsed]);
-	debug.FrameTimer.recordPlay((timerB - timerA) + (haxe.Timer.stamp() - timerD), timerC - timerB);
 
 	#if debug
 	if (FlxG.keys.justPressed.F1)
