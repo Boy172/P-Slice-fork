@@ -50,7 +50,6 @@ class FunkinDebugDisplay extends Sprite
 	var taskMemGraph:FunkinStatsGraph;
 
 	var infoDisplay:TextField;
-	var profileText:TextField;
 
 	public function new(x:Float = 10, y:Float = 10, color:Int = 0x000000):Void
 	{
@@ -131,19 +130,6 @@ class FunkinDebugDisplay extends Sprite
 			addChild(taskMemGraph);
 		}
 		#end
-
-		profileText = new TextField();
-		profileText.x = OTHERS_OFFSET;
-		profileText.y = OUTER_RECT_DIMENSIONS[1] + OTHERS_OFFSET;
-		profileText.width = 600;
-		profileText.height = 140;
-		profileText.selectable = false;
-		profileText.mouseEnabled = false;
-		profileText.defaultTextFormat = new TextFormat('Monsterrat', 12, 0xFFFFFF, JUSTIFY);
-		profileText.antiAliasType = NORMAL;
-		profileText.sharpness = 100;
-		profileText.multiline = true;
-		addChild(profileText);
 	}
 
 	function createSimpleElements():Void
@@ -221,8 +207,8 @@ class FunkinDebugDisplay extends Sprite
 		#end
 
 		final info:Array<String> = [];
-		info.push('FPS: $currentFPS  ' + debug.FrameTimer.format());
-		info.push('AVG FPS: ${Math.floor(fpsGraph.average())}  ' + debug.FrameTimer.formatPlay());
+		info.push('FPS: $currentFPS');
+		info.push('AVG FPS: ${Math.floor(fpsGraph.average())}');
 		info.push('1% LOW FPS: ${Math.floor(fpsGraph.lowest())}');
 		fpsGraph.textDisplay.text = info.join('\n');
 
@@ -234,9 +220,6 @@ class FunkinDebugDisplay extends Sprite
 			taskMemGraph.textDisplay.text = 'TASK MEM: ${FlxStringUtil.formatBytes(taskMem).toLowerCase()} / ${FlxStringUtil.formatBytes(taskMemPeak).toLowerCase()}';
 		}
 		#end
-
-		if (profileText != null)
-			profileText.text = debug.LuaProfiler.report();
 	}
 
 	function updateSimpleDisplay():Void
@@ -245,7 +228,7 @@ class FunkinDebugDisplay extends Sprite
 		{
 			final info:Array<String> = [];
 
-			info.push('FPS: $currentFPS  ' + debug.FrameTimer.format());
+			info.push('FPS: $currentFPS');
 
 			#if !html5
 			info.push('GC MEM: ${FlxStringUtil.formatBytes(gcMem).toLowerCase()} / ${FlxStringUtil.formatBytes(gcMemPeak).toLowerCase()}');
