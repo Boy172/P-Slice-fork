@@ -71,7 +71,8 @@ class InitState extends MusicBeatState
 		}	
 
 		
-		FlxG.scaleMode = new MobileScaleMode(ClientPrefs.data.wideScreen); 
+		FlxG.scaleMode = new MobileScaleMode(ClientPrefs.data.wideScreen);
+		MobileScaleMode.enabled = ClientPrefs.data.wideScreen;
 		
 		#if TOUCH_CONTROLS_ALLOWED
 		trace("Loading mobile data");
