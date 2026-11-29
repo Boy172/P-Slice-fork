@@ -6,6 +6,12 @@ class LuaProfiler
 	static var counts:Map<String, Int> = new Map();
 	static var windowStart:Float = 0;
 	static var cached:String = '';
+	static var frames:Int = 0;
+
+	public static function tickFrame():Void
+	{
+		frames++;
+	}
 
 	public static inline function now():Float
 	{
@@ -39,6 +45,19 @@ class LuaProfiler
 		for (i in 0...(rows.length < 4 ? rows.length : 4))
 			lines.push(Std.string(Math.round(rows[i].ms * 100) / 100) + ' ms  ' + rows[i].key);
 
+		final cbRows:Array<{key:String, ms:Float, calls:Float}> = [];
+		final cbSum:Map<String, Float> = llua.Lua.Lua_helper.cbSum;
+		final cbCount:Map<String, Int> = llua.Lua.Lua_helper.cbCount;
+		final f:Float = frames > 0 ? frames : 1;
+		for (key in cbSum.keys())
+			cbRows.push({key: key, ms: cbSum.get(key) / f, calls: cbCount.get(key) / f});
+		cbRows.sort((a, b) -> a.ms < b.ms ? 1 : (a.ms > b.ms ? -1 : 0));
+		for (i in 0...(cbRows.length < 4 ? cbRows.length : 4))
+			lines.push('cb ' + Std.string(Math.round(cbRows[i].ms * 100) / 100) + ' ms  ' + cbRows[i].key + ' x' + Std.string(Math.round(cbRows[i].calls * 10) / 10));
+
+		cbSum.clear();
+		cbCount.clear();
+		frames = 0;
 		sums.clear();
 		counts.clear();
 		cached = lines.join('\n');
