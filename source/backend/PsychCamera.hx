@@ -34,11 +34,57 @@ class PsychCamera extends FlxCamera
 	static inline var MIN_RENDER_QUALITY:Float = 0.1;
 	static inline var QUALITY_EPSILON:Float = 0.995;
 
+	static inline var FALLBACK_FRAMES:Int = 180;
+	static inline var MAX_ANOMALIES:Int = 4;
+
 	var renderFrames:Int = 0;
 	var renderScaleActive:Bool = false;
 	var renderScaleX:Float = 0;
 	var renderScaleY:Float = 0;
+	var renderLastOffsetX:Float = 0;
+	var renderLastOffsetY:Float = 0;
+	var renderFallbackFrames:Int = 0;
+	var renderAnomalies:Int = 0;
+	var renderScaleDisabled:Bool = false;
 	final renderBounds:Rectangle = new Rectangle();
+
+	@:access(openfl.display.DisplayObject)
+	function renderScaleBroken():Bool
+	{
+		if (!renderScaleActive || renderScaleX <= 0 || renderScaleY <= 0)
+			return false;
+
+		final sprite = flashSprite;
+		final cache = sprite.__cacheBitmap;
+		final world:Matrix = sprite.__renderTransform;
+		if (cache == null || world == null)
+			return false;
+
+		final shown:Matrix = cache.__renderTransform;
+		if (shown == null)
+			return false;
+
+		final worldX:Float = Math.sqrt(world.a * world.a + world.b * world.b);
+		final worldY:Float = Math.sqrt(world.c * world.c + world.d * world.d);
+		if (worldX <= 0 || worldY <= 0)
+			return false;
+
+		final expectedX:Float = worldX / renderScaleX;
+		final expectedY:Float = worldY / renderScaleY;
+		final shownX:Float = Math.sqrt(shown.a * shown.a + shown.b * shown.b);
+		final shownY:Float = Math.sqrt(shown.c * shown.c + shown.d * shown.d);
+
+		if (Math.abs(shownX - expectedX) > expectedX * 0.03)
+			return true;
+		if (Math.abs(shownY - expectedY) > expectedY * 0.03)
+			return true;
+		if (Math.abs(shown.tx - world.tx - renderLastOffsetX) > 2)
+			return true;
+		if (Math.abs(shown.ty - world.ty - renderLastOffsetY) > 2)
+			return true;
+
+		return false;
+	}
 
 	@:access(openfl.display.DisplayObject)
 	function releaseRenderBuffers():Void
@@ -94,6 +140,30 @@ class PsychCamera extends FlxCamera
 		if (renderFrames < 2)
 			return;
 
+		if (renderScaleDisabled)
+		{
+			restoreRenderScale();
+			return;
+		}
+
+		if (renderFallbackFrames > 0)
+		{
+			renderFallbackFrames--;
+			restoreRenderScale();
+			return;
+		}
+
+		if (renderScaleBroken())
+		{
+			renderAnomalies++;
+			if (renderAnomalies >= MAX_ANOMALIES)
+				renderScaleDisabled = true;
+			else
+				renderFallbackFrames = FALLBACK_FRAMES;
+			restoreRenderScale();
+			return;
+		}
+
 		final sprite = flashSprite;
 		final world:Matrix = sprite.__renderTransform;
 		if (world == null)
@@ -141,6 +211,8 @@ class PsychCamera extends FlxCamera
 
 		final offsetX:Float = renderBounds.x > 0 ? Math.ceil(renderBounds.x) : Math.floor(renderBounds.x);
 		final offsetY:Float = renderBounds.y > 0 ? Math.ceil(renderBounds.y) : Math.floor(renderBounds.y);
+		renderLastOffsetX = offsetX;
+		renderLastOffsetY = offsetY;
 
 		var parentX:Float = Math.abs(sprite.scaleX) > 0 ? worldX / Math.abs(sprite.scaleX) : 1;
 		var parentY:Float = Math.abs(sprite.scaleY) > 0 ? worldY / Math.abs(sprite.scaleY) : 1;
