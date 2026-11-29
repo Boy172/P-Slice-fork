@@ -14,6 +14,7 @@ import backend.WeekData;
 import backend.Song;
 import backend.Rating;
 import flixel.FlxBasic;
+import flixel.graphics.FlxGraphic;
 import flixel.FlxObject;
 import flixel.FlxSubState;
 import flixel.util.FlxSort;
@@ -1760,6 +1761,14 @@ class PlayState extends MusicBeatState
 		final isHitboxArrowMode = false;
 		#end
 
+		final wideLayout:Bool = !ClientPrefs.data.middleScroll && !isHitboxArrowMode && FlxG.width > FlxG.initialWidth;
+		final wideCutout:Float = FlxG.width - FlxG.initialWidth;
+		if (wideLayout && !ClientPrefs.data.downScroll)
+		{
+			strumLineY = 47;
+			playerStrumLineY = 47;
+		}
+
 		for (i in 0...4)
 		{
 		// FlxG.log.add(i);
@@ -1833,6 +1842,12 @@ class PlayState extends MusicBeatState
 
 		strumLineNotes.add(babyArrow);
 		babyArrow.playerPosition();
+
+		if (wideLayout)
+		{
+			var wideBase:Float = player == 1 ? (FlxG.width / 2 + 64 + wideCutout * 0.2) : (52 + wideCutout * 0.4);
+			babyArrow.x = wideBase + Note.swagWidth * i;
+		}
 	}
 }
 
@@ -2084,21 +2099,24 @@ override public function update(elapsed:Float)
 
 		while (unspawnNotes.length > 0 && unspawnNotes[0].strumTime - Conductor.songPosition < time)
 		{
-			var dunceNote:Note = unspawnNotes[0];
+			var dunceNote:Note = unspawnNotes.shift();
 			notes.insert(0, dunceNote);
 			dunceNote.spawned = true;
 
-			callOnLuas('onSpawnNote', [
-				notes.members.indexOf(dunceNote),
-				dunceNote.noteData,
-				dunceNote.noteType,
-				dunceNote.isSustainNote,
-				dunceNote.strumTime
-			]);
-			callOnHScript('onSpawnNote', [dunceNote]);
-
-			var index:Int = unspawnNotes.indexOf(dunceNote);
-			unspawnNotes.splice(index, 1);
+			#if LUA_ALLOWED
+			if (luaArray.length > 0)
+				callOnLuas('onSpawnNote', [
+					notes.members.indexOf(dunceNote),
+					dunceNote.noteData,
+					dunceNote.noteType,
+					dunceNote.isSustainNote,
+					dunceNote.strumTime
+				]);
+			#end
+			#if HSCRIPT_ALLOWED
+			if (hscriptArray.length > 0)
+				callOnHScript('onSpawnNote', [dunceNote]);
+			#end
 		}
 	}
 
@@ -2200,13 +2218,25 @@ override public function update(elapsed:Float)
 // Health icon updaters
 public dynamic function updateIconsScale(elapsed:Float)
 {
-	var mult:Float = FlxMath.lerp(iconP1.baseScale, iconP1.scale.x, Math.exp(-elapsed * 9 * playbackRate));
-	iconP1.scale.set(mult, mult);
-	iconP1.updateHitbox();
+	var decay:Float = Math.exp(-elapsed * 9 * playbackRate);
 
-	var mult:Float = FlxMath.lerp(iconP2.baseScale, iconP2.scale.x, Math.exp(-elapsed * 9 * playbackRate));
-	iconP2.scale.set(mult, mult);
-	iconP2.updateHitbox();
+	if (iconP1.scale.x != iconP1.baseScale || iconP1.scale.y != iconP1.baseScale)
+	{
+		var mult:Float = FlxMath.lerp(iconP1.baseScale, iconP1.scale.x, decay);
+		if (Math.abs(mult - iconP1.baseScale) < 0.00001)
+			mult = iconP1.baseScale;
+		iconP1.scale.set(mult, mult);
+		iconP1.updateHitbox();
+	}
+
+	if (iconP2.scale.x != iconP2.baseScale || iconP2.scale.y != iconP2.baseScale)
+	{
+		var mult:Float = FlxMath.lerp(iconP2.baseScale, iconP2.scale.x, decay);
+		if (Math.abs(mult - iconP2.baseScale) < 0.00001)
+			mult = iconP2.baseScale;
+		iconP2.scale.set(mult, mult);
+		iconP2.updateHitbox();
+	}
 }
 
 public dynamic function updateIconsPosition()
@@ -3361,6 +3391,20 @@ private function cachePopUpScore()
 	}
 }
 
+var popUpGraphics:Map<String, FlxGraphic> = new Map();
+
+function popUpGraphic(key:String):FlxGraphic
+{
+	var graphic:FlxGraphic = popUpGraphics.get(key);
+	if (graphic == null || graphic.isDestroyed || graphic.bitmap == null)
+	{
+		graphic = Paths.image(key);
+		if (graphic != null)
+			popUpGraphics.set(key, graphic);
+	}
+	return graphic;
+}
+
 private function popUpScore(note:Note = null):Void
 {
 	var noteDiff:Float = Math.abs(note.strumTime - Conductor.songPosition + ClientPrefs.data.ratingOffset);
@@ -3368,18 +3412,15 @@ private function popUpScore(note:Note = null):Void
 
 	if (!ClientPrefs.data.comboStacking && comboGroup.members.length > 0)
 	{
-		for (spr in comboGroup)
+		for (spr in comboGroup.members)
 		{
-			if (spr == null)
-				continue;
-
-			comboGroup.remove(spr);
-			spr.destroy();
+			if (spr != null)
+				spr.destroy();
 		}
+		comboGroup.clear();
 	}
 
 	var placement:Float = FlxG.width * 0.35;
-	var rating:FlxSprite = new FlxSprite();
 	var score:Int = 350;
 
 	// tryna do MS based judgment due to popular demand
@@ -3420,9 +3461,10 @@ private function popUpScore(note:Note = null):Void
 		antialias = !isPixelStage;
 	}
 
-	if (ClientPrefs.data.popUpRating)
+	if (ClientPrefs.data.popUpRating && !ClientPrefs.data.hideHud)
 	{
-		rating.loadGraphic(Paths.image(uiPrefix + daRating.image + uiPostfix));
+		var rating:FlxSprite = new FlxSprite();
+		rating.loadGraphic(popUpGraphic(uiPrefix + daRating.image + uiPostfix));
 		rating.screenCenter();
 		rating.x = placement - 40;
 		rating.y -= 60;
@@ -3434,7 +3476,7 @@ private function popUpScore(note:Note = null):Void
 		rating.y -= ClientPrefs.data.comboOffset[1];
 		rating.antialiasing = antialias;
 
-		var comboSpr:FlxSprite = new FlxSprite().loadGraphic(Paths.image(uiPrefix + 'combo' + uiPostfix));
+		var comboSpr:FlxSprite = new FlxSprite().loadGraphic(popUpGraphic(uiPrefix + 'combo' + uiPostfix));
 		comboSpr.screenCenter();
 		comboSpr.x = placement;
 		comboSpr.acceleration.y = FlxG.random.int(200, 300) * playbackRate * playbackRate;
@@ -3469,9 +3511,17 @@ private function popUpScore(note:Note = null):Void
 		var separatedScore:String = Std.string(combo).lpad('0', 3);
 		for (i in 0...separatedScore.length)
 		{
-			var numScore:FlxSprite = new FlxSprite().loadGraphic(Paths.image(uiPrefix + 'num' + Std.parseInt(separatedScore.charAt(i)) + uiPostfix));
+			var baseX:Float = placement + (43 * daLoop) - 90 + ClientPrefs.data.comboOffset[2];
+			daLoop++;
+			if (baseX > xThing)
+				xThing = baseX;
+
+			if (!showComboNum)
+				continue;
+
+			var numScore:FlxSprite = new FlxSprite().loadGraphic(popUpGraphic(uiPrefix + 'num' + Std.parseInt(separatedScore.charAt(i)) + uiPostfix));
 			numScore.screenCenter();
-			numScore.x = placement + (43 * daLoop) - 90 + ClientPrefs.data.comboOffset[2];
+			numScore.x = baseX;
 			numScore.y += 80 - ClientPrefs.data.comboOffset[3];
 
 			if (!PlayState.isPixelStage)
@@ -3483,24 +3533,19 @@ private function popUpScore(note:Note = null):Void
 			numScore.acceleration.y = FlxG.random.int(200, 300) * playbackRate * playbackRate;
 			numScore.velocity.y -= FlxG.random.int(140, 160) * playbackRate;
 			numScore.velocity.x = FlxG.random.float(-5, 5) * playbackRate;
-			numScore.visible = !ClientPrefs.data.hideHud;
+			numScore.visible = true;
 			numScore.antialiasing = antialias;
 
-			// if (combo >= 10 || combo == 0)
-			if (showComboNum)
-				comboGroup.add(numScore);
+			comboGroup.add(numScore);
 
 			FlxTween.tween(numScore, {alpha: 0}, 0.2 / playbackRate, {
 				onComplete: function(tween:FlxTween)
 				{
+					comboGroup.remove(numScore, true);
 					numScore.destroy();
 				},
 				startDelay: Conductor.crochet * 0.002 / playbackRate
 			});
-
-			daLoop++;
-			if (numScore.x > xThing)
-				xThing = numScore.x;
 		}
 		comboSpr.x = xThing + 50;
 		FlxTween.tween(rating, {alpha: 0}, 0.2 / playbackRate, {
@@ -3510,6 +3555,8 @@ private function popUpScore(note:Note = null):Void
 		FlxTween.tween(comboSpr, {alpha: 0}, 0.2 / playbackRate, {
 			onComplete: function(tween:FlxTween)
 			{
+				comboGroup.remove(comboSpr, true);
+				comboGroup.remove(rating, true);
 				comboSpr.destroy();
 				rating.destroy();
 			},
@@ -4111,10 +4158,9 @@ public function spawnNoteSplashOnNote(note:Note)
 
 public function spawnNoteSplash(note:Note, strum:StrumNote)
 {
-	var splash:NoteSplash = new NoteSplash();
+	var splash:NoteSplash = grpNoteSplashes.recycle(NoteSplash);
 	splash.babyArrow = strum;
 	splash.spawnSplashNote(note);
-	grpNoteSplashes.add(splash);
 }
 
 override function destroy()
