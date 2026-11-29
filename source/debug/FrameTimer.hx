@@ -33,6 +33,7 @@ class FrameTimer
 	{
 		final sample:Float = (haxe.Timer.stamp() - phaseStart) * 1000;
 		updateMs += (sample - updateMs) * 0.05;
+		LuaProfiler.tickFrame();
 	}
 
 	static function markDraw():Void
