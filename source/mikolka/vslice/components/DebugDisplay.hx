@@ -136,7 +136,7 @@ class FunkinDebugDisplay extends Sprite
 		profileText.x = OTHERS_OFFSET;
 		profileText.y = OUTER_RECT_DIMENSIONS[1] + OTHERS_OFFSET;
 		profileText.width = 600;
-		profileText.height = 80;
+		profileText.height = 140;
 		profileText.selectable = false;
 		profileText.mouseEnabled = false;
 		profileText.defaultTextFormat = new TextFormat('Monsterrat', 12, 0xFFFFFF, JUSTIFY);
