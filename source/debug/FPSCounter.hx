@@ -57,6 +57,41 @@ class FPSCounter extends TextField
 		text = "FPS: ";
 
 		times = [];
+
+		FlxG.signals.preUpdate.add(onPreUpdate);
+		FlxG.signals.postUpdate.add(onPostUpdate);
+		FlxG.signals.preDraw.add(onPreDraw);
+		FlxG.signals.postDraw.add(onPostDraw);
+	}
+
+	var phaseStart:Float = 0;
+	var updateSum:Float = 0;
+	var updateCount:Int = 0;
+	var drawSum:Float = 0;
+	var drawCount:Int = 0;
+	var updateAvg:Float = 0;
+	var drawAvg:Float = 0;
+
+	function onPreUpdate():Void
+	{
+		phaseStart = haxe.Timer.stamp();
+	}
+
+	function onPostUpdate():Void
+	{
+		updateSum += (haxe.Timer.stamp() - phaseStart) * 1000;
+		updateCount++;
+	}
+
+	function onPreDraw():Void
+	{
+		phaseStart = haxe.Timer.stamp();
+	}
+
+	function onPostDraw():Void
+	{
+		drawSum += (haxe.Timer.stamp() - phaseStart) * 1000;
+		drawCount++;
 	}
 
 	var deltaTimeout:Float = 0.0;
@@ -73,7 +108,13 @@ class FPSCounter extends TextField
 			return;
 		}
 
-		currentFPS = times.length < FlxG.updateFramerate ? times.length : FlxG.updateFramerate;		
+		currentFPS = times.length < FlxG.updateFramerate ? times.length : FlxG.updateFramerate;
+		if (updateCount > 0) updateAvg = updateSum / updateCount;
+		if (drawCount > 0) drawAvg = drawSum / drawCount;
+		updateSum = 0;
+		updateCount = 0;
+		drawSum = 0;
+		drawCount = 0;
 		updateText();
 		deltaTimeout = 0.0;
 	}
@@ -82,6 +123,7 @@ class FPSCounter extends TextField
 	{
 		text = 
 		'FPS: $currentFPS' + 
+		'\nUpd: ${Std.string(Math.round(updateAvg * 100) / 100)} ms  Draw: ${Std.string(Math.round(drawAvg * 100) / 100)} ms  Frame: ${currentFPS > 0 ? Std.string(Math.round(1000 / currentFPS * 100) / 100) : "-"} ms' +
 		'\nMemory: ${flixel.util.FlxStringUtil.formatBytes(memoryMegas)}' +
 		os;
 
