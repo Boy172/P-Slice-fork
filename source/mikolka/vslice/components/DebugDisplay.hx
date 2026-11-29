@@ -208,7 +208,7 @@ class FunkinDebugDisplay extends Sprite
 
 		final info:Array<String> = [];
 		info.push('FPS: $currentFPS  ' + debug.FrameTimer.format());
-		info.push('AVG FPS: ${Math.floor(fpsGraph.average())}');
+		info.push('AVG FPS: ${Math.floor(fpsGraph.average())}  ' + debug.FrameTimer.formatPlay());
 		info.push('1% LOW FPS: ${Math.floor(fpsGraph.lowest())}');
 		fpsGraph.textDisplay.text = info.join('\n');
 
