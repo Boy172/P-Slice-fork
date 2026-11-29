@@ -77,7 +77,11 @@ class GraphicsSettingsSubState extends BaseOptionsMenu
 		option = new Option('Wide Screen Mode',
 			'If checked, The game will stetch to fill your whole screen. (WARNING: Can result in bad visuals & break some mods that resizes the game/cameras)',
 			'wideScreen', BOOL);
-		option.onChange = () -> MobileScaleMode.enabled = ClientPrefs.data.wideScreen;
+		option.onChange = () ->
+		{
+			MobileScaleMode.enabled = ClientPrefs.data.wideScreen;
+			ClientPrefs.saveSettings();
+		};
 		addOption(option);
 
 		#if !html5 //Apparently other framerates isn't correctly supported on Browser? Probably it has some V-Sync shit enabled by default, idk
