@@ -50,6 +50,7 @@ class FunkinDebugDisplay extends Sprite
 	var taskMemGraph:FunkinStatsGraph;
 
 	var infoDisplay:TextField;
+	var profileText:TextField;
 
 	public function new(x:Float = 10, y:Float = 10, color:Int = 0x000000):Void
 	{
@@ -130,6 +131,19 @@ class FunkinDebugDisplay extends Sprite
 			addChild(taskMemGraph);
 		}
 		#end
+
+		profileText = new TextField();
+		profileText.x = OTHERS_OFFSET;
+		profileText.y = OUTER_RECT_DIMENSIONS[1] + OTHERS_OFFSET;
+		profileText.width = 600;
+		profileText.height = 80;
+		profileText.selectable = false;
+		profileText.mouseEnabled = false;
+		profileText.defaultTextFormat = new TextFormat('Monsterrat', 12, 0xFFFFFF, JUSTIFY);
+		profileText.antiAliasType = NORMAL;
+		profileText.sharpness = 100;
+		profileText.multiline = true;
+		addChild(profileText);
 	}
 
 	function createSimpleElements():Void
@@ -220,6 +234,9 @@ class FunkinDebugDisplay extends Sprite
 			taskMemGraph.textDisplay.text = 'TASK MEM: ${FlxStringUtil.formatBytes(taskMem).toLowerCase()} / ${FlxStringUtil.formatBytes(taskMemPeak).toLowerCase()}';
 		}
 		#end
+
+		if (profileText != null)
+			profileText.text = debug.LuaProfiler.report();
 	}
 
 	function updateSimpleDisplay():Void
