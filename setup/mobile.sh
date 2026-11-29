@@ -26,5 +26,6 @@ haxelib install hxvlc 2.2.2 --quiet --skip-dependencies
 haxelib install extension-haptics 1.0.4 --quiet --skip-dependencies
 haxelib install extension-androidtools 2.2.2 --quiet --skip-dependencies
 haxelib git linc_luajit https://github.com/Psych-Slice/linc_luajit-mobile.git --quiet
+python3 setup/patch-linc.py || exit 1
 
 echo Finished!
