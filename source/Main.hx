@@ -288,7 +288,6 @@ class Main extends Sprite
 
 		trace("Finishing up..");
 		debugDisplay = new FunkinDebugDisplay(10, 10, 0xFFFFFF);
-		debug.FrameTimer.init();
 		#if mobile
 		FlxG.game.addChild(debugDisplay);
 		#else
