@@ -53,6 +53,8 @@ class FunkinLua {
 	public var scriptName:String = '';
 	public var modFolder:String = null;
 	public var closed:Bool = false;
+	var profileKey:String = null;
+	var profileKeyPost:String = null;
 
 	#if HSCRIPT_ALLOWED
 	public var hscript:HScript = null;
@@ -1651,7 +1653,20 @@ class FunkinLua {
 			}
 
 			for (arg in args) Convert.toLua(lua, arg);
+			final profiled:Bool = func == 'onUpdate' || func == 'onUpdatePost';
+			final profileStart:Float = profiled ? debug.LuaProfiler.now() : 0;
 			var status:Int = Lua.pcall(lua, args.length, 1, 0);
+			if (profiled)
+			{
+				if (profileKey == null)
+				{
+					final parts:Array<String> = scriptName.split('/');
+					final shortName:String = parts.length > 1 ? parts[parts.length - 2] + '/' + parts[parts.length - 1] : scriptName;
+					profileKey = shortName + ' ' + 'onUpdate';
+					profileKeyPost = shortName + ' ' + 'onUpdatePost';
+				}
+				debug.LuaProfiler.record(func == 'onUpdate' ? profileKey : profileKeyPost, profileStart);
+			}
 
 			// Checks if it's not successful, then show a error.
 			if (status != Lua.LUA_OK) {
