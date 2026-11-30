@@ -42,6 +42,7 @@ class DesktopMenuState extends FlxBasic
         super();
         this.host = host;
         host.add(this);
+        host.scripts.call('onMenuOptions', [optionShit]);
 
 		var yScroll:Float = Math.max(0.25 - (0.05 * (optionShit.length - 4)), 0.1);
 		host.bg.scrollFactor.set(0, yScroll);
@@ -74,6 +75,7 @@ class DesktopMenuState extends FlxBasic
 			menuItem.scrollFactor.set(0, scr);
 			menuItem.updateHitbox();
 			menuItem.screenCenter(X);
+			host.scripts.call('onCreateMenuItem', [menuItem, optionShit[i], i]);
 		}
 
 		FlxG.camera.follow(camFollow, null, 0.06);
@@ -95,7 +97,7 @@ class DesktopMenuState extends FlxBasic
 			if (host.controls.UI_DOWN_P)
 				changeItem(1);
 
-			if (host.controls.BACK)
+			if (host.controls.BACK && !host.scripts.call('onBack'))
 			{
 				selectedSomethin = true;
 				FlxG.sound.play(Paths.sound('cancelMenu'));
@@ -109,7 +111,8 @@ class DesktopMenuState extends FlxBasic
 				FlxTransitionableState.skipNextTransOut = false;
 				if (optionShit[curSelected] == 'donate')
 				{
-					CoolUtil.browserLoad('https://needlejuicerecords.com/pages/friday-night-funkin');
+					if (!host.scripts.call('onSelectItem', ['donate']))
+						CoolUtil.browserLoad('https://needlejuicerecords.com/pages/friday-night-funkin');
 				}
 				else
 				{
@@ -120,6 +123,12 @@ class DesktopMenuState extends FlxBasic
 
 					FlxFlicker.flicker(menuItems.members[curSelected], 1, 0.06, false, false, function(flick:FlxFlicker)
 					{
+						if (host.scripts.call('onSelectItem', [optionShit[curSelected]]))
+						{
+							restoreItems();
+							return;
+						}
+
 						switch (optionShit[curSelected])
 						{
 							case 'story_mode':
@@ -190,8 +199,22 @@ class DesktopMenuState extends FlxBasic
 		super.update(elapsed);
 	}
 
+	function restoreItems()
+	{
+		for (item in menuItems.members)
+		{
+			item.revive();
+			item.alpha = 1;
+			item.visible = true;
+		}
+		selectedSomethin = false;
+		changeItem(0);
+	}
+
 	function changeItem(huh:Int = 0)
 	{
+		if (host.scripts.call('onChangeItem', [curSelected, huh]))
+			return;
 		if (huh != 0)
 			FlxG.sound.play(Paths.sound('scrollMenu'));
 		menuItems.members[curSelected].animation.play('idle');
@@ -211,5 +234,6 @@ class DesktopMenuState extends FlxBasic
 
 		camFollow.setPosition(menuItems.members[curSelected].getGraphicMidpoint().x,
 			menuItems.members[curSelected].getGraphicMidpoint().y - (menuItems.length > 4 ? menuItems.length * 8 : 0));
+		host.scripts.call('onChangeItemPost', [curSelected]);
 	}
 }
