@@ -6,6 +6,7 @@ import mikolka.compatibility.VsliceOptions;
 import mikolka.vslice.ui.title.TitleState;
 import mikolka.compatibility.ModsHelper;
 import options.OptionsState;
+import mikolka.vslice.scripting.StateScripts;
 
 class MainMenuState extends MusicBeatState
 {
@@ -21,6 +22,7 @@ class MainMenuState extends MusicBeatState
 	var magenta:FlxSprite;
 
 	var stickerSubState:Bool;
+	public var scripts:StateScripts;
 
 	public function new(?stickers:Bool = false)
 	{
@@ -47,6 +49,14 @@ class MainMenuState extends MusicBeatState
 		#end
 
 		persistentUpdate = persistentDraw = true;
+
+		scripts = new StateScripts(this, 'MainMenuState');
+		if (scripts.call('onCreate'))
+		{
+			super.create();
+			scripts.call('onCreatePost');
+			return;
+		}
 
 		bg = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
 		bg.antialiasing = VsliceOptions.ANTIALIASING;
@@ -93,7 +103,8 @@ class MainMenuState extends MusicBeatState
 		else
 		#end
 		new DesktopMenuState(this);
-		
+
+		scripts.call('onCreatePost');
 	}
 
 	function goToOptions()
@@ -110,8 +121,20 @@ class MainMenuState extends MusicBeatState
 
 	override function update(elapsed:Float)
 	{
+		scripts.call('onUpdate', [elapsed]);
 		if (FlxG.sound.music.volume < 0.8)
 			FlxG.sound.music.volume += 0.5 * elapsed;
 		super.update(elapsed);
+		scripts.call('onUpdatePost', [elapsed]);
+	}
+
+	override function destroy()
+	{
+		if (scripts != null)
+		{
+			scripts.call('onDestroy');
+			scripts.destroy();
+		}
+		super.destroy();
 	}
 }
