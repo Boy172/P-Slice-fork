@@ -47,14 +47,14 @@ class MobileMenuState extends FlxBasic {
 				if (VsliceOptions.FLASHBANG)
 					FlxFlicker.flicker(host.magenta, 1.1, 0.15, false);
 		});
-		var storyBtn = grid.makeButton('story_mode', 0, () ->
+		var storyBtn = grid.makeButton('story_mode', 0, pick('story_mode', () ->
 		{
 			FlxG.mouse.visible = false;
 			MusicBeatState.switchState(new StoryMenuState());
-		});
+		}));
 		storyBtn.selectedOffset.set(10,15);
 
-		grid.makeButton('freeplay', 0, () ->
+		grid.makeButton('freeplay', 0, pick('freeplay', () ->
 		{
 			FlxG.mouse.visible = false;
 			host.persistentDraw = true;
@@ -73,27 +73,27 @@ class MobileMenuState extends FlxBasic {
 			if(!host.controls.mobileC) host.subStateClosed.addOnce((x) ->{
 				FlxG.mouse.visible = true;
 			});
-		}).selectedOffset.set(10,20);
+		})).selectedOffset.set(10,20);
 		#if MODS_ALLOWED
-		grid.makeButton('mods', 0, () ->
+		grid.makeButton('mods', 0, pick('mods', () ->
 		{
 			FlxG.mouse.visible = false;
 			MusicBeatState.switchState(new ModSelectState());
-		});
+		}));
 		#end
 		#if ACHIEVEMENTS_ALLOWED
-		grid.makeButton('awards', 1, () ->
+		grid.makeButton('awards', 1, pick('awards', () ->
 		{
 			FlxG.mouse.visible = false;
 			MusicBeatState.switchState(new AchievementsMenuState());
-		}).selectedOffset.set(70,15);
+		})).selectedOffset.set(70,15);
 		#end
 
-		grid.makeButton('credits', 1, () ->
+		grid.makeButton('credits', 1, pick('credits', () ->
 		{
 			FlxG.mouse.visible = false;
 			MusicBeatState.switchState(new CreditsState());
-		}).selectedOffset.set(150,10);
+		})).selectedOffset.set(150,10);
 
 		#if !switch
 		var donateBtn = new GridTileDonate(grid);
@@ -101,11 +101,11 @@ class MobileMenuState extends FlxBasic {
 		donateBtn.selectedOffset.set(30,0);
 		#end
 
-		var optionsBtn = new OptionsButton(grid,() ->
+		var optionsBtn = new OptionsButton(grid, pick('options', () ->
 		{
 			FlxG.mouse.visible = false;
             host.goToOptions();
-		});
+		}));
 		grid.addButton(optionsBtn,0);
 		optionsBtn.setPosition((MobileScaleMode.gameCutoutSize.x/4)+35, FlxG.height - 200);
 
@@ -114,14 +114,32 @@ class MobileMenuState extends FlxBasic {
 		host.add(backButton);
 		#end
 
+		host.scripts.call('onCreateGrid', [grid]);
+
 		if(!host.controls.mobileC) {
 			FlxG.mouse.visible = true;
 			grid.selectButton();
 		}
     }
 
+    function pick(name:String, action:() -> Void):() -> Void
+    {
+        return () ->
+        {
+            if (host.scripts.call('onSelectItem', [name]))
+            {
+                grid.revealButtons();
+                selectedSomethin = false;
+                grid.selectButton();
+                return;
+            }
+            action();
+        };
+    }
+
     function goToTitle() {
         if (selectedSomethin) return;
+        if (host.scripts.call('onBack')) return;
         selectedSomethin = true;
         FlxG.sound.play(Paths.sound('cancelMenu'));
         MusicBeatState.switchState(new TitleState());
