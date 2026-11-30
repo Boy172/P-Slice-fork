@@ -1,5 +1,6 @@
 package mikolka.vslice.ui;
 
+import mikolka.vslice.scripting.StateScripts;
 import mikolka.funkin.custom.mobile.MobileScaleMode;
 import mikolka.vslice.components.FunkinBackButton;
 import mikolka.compatibility.VsliceOptions;
@@ -57,6 +58,8 @@ class StoryMenuState extends MusicBeatState
 
 	var stickerSubState:StickerSubState;
 	var backButton:FunkinBackButton;
+	public var scripts:StateScripts;
+	var scriptedLayout:Bool = false;
 
 	public function new(?stickers:StickerSubState = null)
 	{
@@ -88,6 +91,15 @@ class StoryMenuState extends MusicBeatState
 		PlayState.isStoryMode = true;
 		PlayState.altInstrumentals = null; // ? P-Slice
 		WeekData.reloadWeekFiles(true);
+
+		scripts = new StateScripts(this, 'StoryMenuState');
+		if (scripts.call('onCreate'))
+		{
+			scriptedLayout = true;
+			super.create();
+			scripts.call('onCreatePost');
+			return;
+		}
 
 		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
@@ -154,6 +166,7 @@ class StoryMenuState extends MusicBeatState
 				grpWeekText.add(weekThing);
 
 				weekThing.screenCenter(X);
+				scripts.call('onCreateWeekItem', [weekThing, weekFile, num]);
 				// weekThing.updateHitbox();
 
 				// Needs an offset thingie
@@ -256,12 +269,13 @@ class StoryMenuState extends MusicBeatState
 		#end
 
 		super.create();
+		scripts.call('onCreatePost');
 	}
 
 	override function closeSubState()
 	{
 		persistentUpdate = true;
-		if (WeekData.weeksList.length > 0)
+		if (WeekData.weeksList.length > 0 && !scriptedLayout)
 			changeWeek();
 		super.closeSubState();
 
@@ -286,12 +300,22 @@ class StoryMenuState extends MusicBeatState
 	{
 		if (movedBack || selectedWeek)
 			return;
+		if (scripts.call('onBack'))
+			return;
 		movedBack = true;
 		MusicBeatState.switchState(new MainMenuState());
 	}
 
 	override function update(elapsed:Float)
 	{
+		scripts.call('onUpdate', [elapsed]);
+		if (scriptedLayout)
+		{
+			super.update(elapsed);
+			scripts.call('onUpdatePost', [elapsed]);
+			return;
+		}
+
 		if (WeekData.weeksList.length < 1)
 		{
 			if (controls.BACK && !movedBack && !selectedWeek)
@@ -408,7 +432,7 @@ class StoryMenuState extends MusicBeatState
 				selectWeek();
 		}
 
-		if (controls.BACK && !movedBack && !selectedWeek)
+		if (controls.BACK && !movedBack && !selectedWeek && !scripts.call('onBack'))
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
 			movedBack = true;
@@ -437,6 +461,18 @@ class StoryMenuState extends MusicBeatState
 
 		for (num => lock in grpLocks.members)
 			lock.y = grpWeekText.members[lock.ID].y + grpWeekText.members[lock.ID].height / 2 - lock.height / 2;
+
+		scripts.call('onUpdatePost', [elapsed]);
+	}
+
+	override function destroy()
+	{
+		if (scripts != null)
+		{
+			scripts.call('onDestroy');
+			scripts.destroy();
+		}
+		super.destroy();
 	}
 
 	var movedBack:Bool = false;
@@ -445,6 +481,8 @@ class StoryMenuState extends MusicBeatState
 
 	function selectWeek()
 	{
+		if (scripts.call('onSelectWeek', [loadedWeeks[curWeek]]))
+			return;
 		if (!FreeplayHelpers.weekIsLocked(loadedWeeks[curWeek].fileName))
 		{
 			var succsess = StoryModeHooks.prepareWeek(this);
@@ -471,6 +509,15 @@ class StoryMenuState extends MusicBeatState
 	}
 
 	function changeDifficulty(change:Int = 0):Void
+	{
+		if (scripts != null && scripts.call('onChangeDifficulty', [change]))
+			return;
+		changeDifficultyDefault(change);
+		if (scripts != null)
+			scripts.call('onChangeDifficultyPost', [curDifficulty]);
+	}
+
+	function changeDifficultyDefault(change:Int = 0):Void
 	{
 		curDifficulty += change;
 
@@ -527,6 +574,15 @@ class StoryMenuState extends MusicBeatState
 	var intendedScore:Int = 0;
 
 	function changeWeek(change:Float = 0, usePrecision:Bool = false):Void
+	{
+		if (scripts != null && scripts.call('onChangeWeek', [change, usePrecision]))
+			return;
+		changeWeekDefault(change, usePrecision);
+		if (scripts != null)
+			scripts.call('onChangeWeekPost', [curWeek]);
+	}
+
+	function changeWeekDefault(change:Float = 0, usePrecision:Bool = false):Void
 	{
 		if (usePrecision)
 		{
