@@ -14,18 +14,19 @@ def locate():
     sys.exit("openfl no encontrado")
 
 
-def patch(path, old, new, count):
+def patch(path, olds, new, count):
     with open(path, "r", encoding="utf-8", newline="") as f:
         text = f.read()
-    if new in text and old not in text:
+    if text.count(new) == count and all(text.count(old) == 0 for old in olds):
         print("ya aplicado: " + os.path.basename(path))
         return
-    found = text.count(old)
-    if found != count:
-        sys.exit("parche fallido en " + path + ": esperadas " + str(count) + " coincidencias, encontradas " + str(found))
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(text.replace(old, new))
-    print("parcheado: " + os.path.basename(path))
+    for old in olds:
+        if text.count(old) == count:
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(text.replace(old, new))
+            print("parcheado: " + os.path.basename(path))
+            return
+    sys.exit("parche fallido en " + path)
 
 
 root = locate()
@@ -33,14 +34,17 @@ src = os.path.join(root, "src", "openfl")
 
 patch(
     os.path.join(src, "display3D", "Context3D.hx"),
-    "if (OpenGLRenderer.__coherentBlendsSupported)",
+    ["if (OpenGLRenderer.__coherentBlendsSupported)"],
     "if (OpenGLRenderer.__coherentBlendsSupported && __usingComplexBlend)",
     4,
 )
 
 patch(
     os.path.join(src, "display", "OpenGLRenderer.hx"),
-    "if (__blendMode == value && !__complexBlendsSupported) return;",
-    "if (__blendMode == value) return;",
+    [
+        "if (__blendMode == value && !__complexBlendsSupported) return;",
+        "if (__blendMode == value) return;",
+    ],
+    "if (__blendMode == value && !(__complexBlendsSupported && __context3D.__usingComplexBlend)) return;",
     1,
 )
