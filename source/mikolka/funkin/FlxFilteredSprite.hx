@@ -62,7 +62,6 @@ class FlxFilteredSprite extends FlxSprite
 
   @:noCompletion var _blankFrame:FlxFrame;
 
-  var _filterBmp0:BitmapData;
   var _filterBmp1:BitmapData;
   var _filterBmp2:BitmapData;
 
@@ -173,10 +172,14 @@ class FlxFilteredSprite extends FlxSprite
 
       if (_blankFrame.parent == null || _flashRect.width > _blankFrame.parent.width || _flashRect.height > _blankFrame.parent.height)
       {
-        releaseFilterBuffers();
+        if (_blankFrame.parent != null)
+        {
+          _blankFrame.parent.destroy();
+          _filterBmp1.dispose();
+          _filterBmp2.dispose();
+        }
 
         _blankFrame.parent = FlxGraphic.fromRectangle(Math.ceil(_flashRect.width * 1.25), Math.ceil(_flashRect.height * 1.25), 0, true);
-        _filterBmp0 = _blankFrame.parent.bitmap;
         _filterBmp1 = new BitmapData(_blankFrame.parent.width, _blankFrame.parent.height, 0);
         _filterBmp2 = new BitmapData(_blankFrame.parent.width, _blankFrame.parent.height, 0);
       }
@@ -211,36 +214,8 @@ class FlxFilteredSprite extends FlxSprite
     return super.set_frame(value);
   }
 
-  @:noCompletion
-  function releaseFilterBuffers():Void
-  {
-    final blank:FlxFrame = _blankFrame;
-    final owned:FlxGraphic = (blank != null) ? blank.parent : null;
-    final source:BitmapData = (graphic != null) ? graphic.bitmap : null;
-    final current:BitmapData = (owned != null) ? owned.bitmap : null;
-
-    if (owned != null)
-    {
-      if (owned != graphic && !owned.isDestroyed) FlxG.bitmap.remove(owned);
-      blank.parent = null;
-    }
-
-    final buffers:Array<BitmapData> = [current, _filterBmp0, _filterBmp1, _filterBmp2];
-    for (buffer in buffers)
-    {
-      if (buffer != null && buffer != source) buffer.dispose();
-    }
-
-    _filterBmp0 = null;
-    _filterBmp1 = null;
-    _filterBmp2 = null;
-  }
-
   override public function destroy()
   {
-    releaseFilterBuffers();
-    _blankFrame = null;
-    _renderer = null;
     super.destroy();
   }
 }
