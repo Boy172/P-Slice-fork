@@ -47,6 +47,7 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
+import mikolka.vslice.scripting.StateScripts;
 
 
 
@@ -293,8 +294,20 @@ class FreeplayState extends MusicBeatSubstate
 
 	public var angleMaskShader:AngleMask = new AngleMask();
 
+	public var scripts:StateScripts;
+	var scriptedLayout:Bool = false;
+
 	override function create():Void
 	{
+		scripts = new StateScripts(this, 'FreeplayState');
+		if (scripts.call('onCreate'))
+		{
+			scriptedLayout = true;
+			super.create();
+			scripts.call('onCreatePost');
+			return;
+		}
+
 		// ? Psych might've reloaded the mod list. Make sure we select current character's mod for the style
 		SongMenuItem.reloadGlobalItemData();
 		var saveBox = VsliceOptions.LAST_MOD;
@@ -879,6 +892,8 @@ class FreeplayState extends MusicBeatSubstate
 			enterFromCharSel();
 			onDJIntroDone();
 		}
+
+		scripts.call('onCreatePost');
 	}
 
 	var currentFilter:SongFilter = null;
@@ -909,6 +924,8 @@ class FreeplayState extends MusicBeatSubstate
 			});
 		}
 
+		scripts.call('onGenerateSongList', [tempSongs]);
+
 		if (onlyIfChanged)
 		{
 			// == performs equality by reference
@@ -936,6 +953,7 @@ class FreeplayState extends MusicBeatSubstate
 		changeSelection();
 		changeDiff(0);
 		grpCapsules.setInitialAnimPosition();
+		scripts.call('onSongListGenerated', [grpCapsules.activeSongItems]);
 	}
 
 	/**
@@ -1319,6 +1337,11 @@ class FreeplayState extends MusicBeatSubstate
 	override function closeSubState()
 	{
 		super.closeSubState();
+		if (scriptedLayout)
+		{
+			scripts.call('onCloseSubState');
+			return;
+		}
 
 		controls.isInSubstate = true;
 		#if TOUCH_CONTROLS_ALLOWED
@@ -1606,6 +1629,19 @@ class FreeplayState extends MusicBeatSubstate
 	#end
 
 	override function update(elapsed:Float):Void
+	{
+		scripts.call('onUpdate', [elapsed]);
+		if (scriptedLayout)
+		{
+			super.update(elapsed);
+			scripts.call('onUpdatePost', [elapsed]);
+			return;
+		}
+		updateFreeplay(elapsed);
+		scripts.call('onUpdatePost', [elapsed]);
+	}
+
+	function updateFreeplay(elapsed:Float):Void
 	{
 		super.update(elapsed);
 
@@ -1900,7 +1936,7 @@ class FreeplayState extends MusicBeatSubstate
 		var backNow:Bool = backRequested;
 		backRequested = false;
 
-		if (controls.BACK #if TOUCH_CONTROLS_ALLOWED || touchPad?.buttonB.justPressed #end || backNow && !busy)
+		if ((controls.BACK #if TOUCH_CONTROLS_ALLOWED || touchPad?.buttonB.justPressed #end || backNow && !busy) && !scripts.call('onBack'))
 		{
 			busy = true;
 			FlxTween.globalManager.clear();
@@ -1993,11 +2029,23 @@ class FreeplayState extends MusicBeatSubstate
 		backingCard?.beatHit(curBeat);
 
 		super.beatHit();
+		scripts?.call('onBeatHit', [curBeat]);
 	}
 
 	public override function destroy():Void
 	{
 		controls.isInSubstate = false;
+		if (scripts != null)
+		{
+			scripts.call('onDestroy');
+			scripts.destroy();
+		}
+		if (scriptedLayout)
+		{
+			super.destroy();
+			instance = null;
+			return;
+		}
 		super.destroy();
 		var daSong:Null<FreeplaySongData> = currentFilteredSongs[curSelected];
 		if (daSong != null)
@@ -2016,6 +2064,15 @@ class FreeplayState extends MusicBeatSubstate
 	 */
 	var difficultyLastChange:Int = 0;
 	function changeDiff(change:Int = 0, forceUpdateSongList:Bool = false):Void
+	{
+		if (scripts != null && scripts.call('onChangeDifficulty', [change]))
+			return;
+		changeDiffDefault(change, forceUpdateSongList);
+		if (scripts != null)
+			scripts.call('onChangeDifficultyPost', [currentDifficulty]);
+	}
+
+	function changeDiffDefault(change:Int = 0, forceUpdateSongList:Bool = false):Void
 	{
 		touchTimer = 0;
 		difficultyLastChange = change;
@@ -2285,6 +2342,8 @@ class FreeplayState extends MusicBeatSubstate
 	 */
 	function capsuleOnConfirmDefault(cap:SongMenuItem, ?targetInstId:String):Void
 	{
+		if (scripts.call('onSongConfirm', [cap, cap.songData, currentDifficulty, targetInstId]))
+			return;
 		busy = true;
 		letterSort.inputEnabled = false;
 
@@ -2382,6 +2441,15 @@ class FreeplayState extends MusicBeatSubstate
 
 	function changeSelection(change:Int = 0, updateCardPosition:Bool = true):Void
 	{
+		if (scripts != null && scripts.call('onChangeSelection', [change]))
+			return;
+		changeSelectionDefault(change, updateCardPosition);
+		if (scripts != null)
+			scripts.call('onChangeSelectionPost', [curSelected]);
+	}
+
+	function changeSelectionDefault(change:Int = 0, updateCardPosition:Bool = true):Void
+	{
 		var prevSelected:Int = curSelected;
 		if (updateCardPosition)
 			curSelectedFractal = curSelected;
@@ -2460,6 +2528,9 @@ class FreeplayState extends MusicBeatSubstate
 	{
 		if (daSongCapsule == null)
 			daSongCapsule = curCapsule;
+
+		if (scripts != null && scripts.call('onSongPreview', [daSongCapsule]))
+			return;
 
 		if (curSelected == 0 || daSongCapsule.songData == null)
 		{
