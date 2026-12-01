@@ -13,6 +13,7 @@ import flixel.FlxG;
 import openfl.display.Bitmap;
 import openfl.display.BitmapData;
 import mikolka.funkin.utils.MathUtil;
+import backend.ClientPrefs;
 
 class FullScreenScaleMode extends BaseScaleMode
 {
@@ -168,11 +169,24 @@ class FullScreenScaleMode extends BaseScaleMode
 
   public function onMeasureInstant(Width:Int, Height:Int):Void
   {
+    #if mobile
+    final wanted:Bool = ClientPrefs.data != null ? ClientPrefs.data.wideScreen : enabled;
+    if (enabled != wanted)
+    {
+      enabled = wanted;
+      return;
+    }
+    #end
     finishingAwait = true;
     untyped FlxG.width = FlxG.initialWidth;
     untyped FlxG.height = FlxG.initialHeight;
+    wideScale.set(1, 1);
     updateGameSize(Width, Height);
     updateDeviceSize(Width, Height);
+    #if !desktop
+    horizontalAlign = active ? LEFT : CENTER;
+    verticalAlign = active ? TOP : CENTER;
+    #end
     updateDeviceCutout(Width, Height);
     #if mobile
     updateDeviceNotch(mobile.backend.ScreenUtil.getNotchRect());
