@@ -146,6 +146,9 @@ class MobileMenuState extends FlxBasic {
     }
 
     override function update(elapsed:Float) {
+        if (host.subState != null)
+            return;
+
         if (!selectedSomethin)
 		{
 			final controls = host.controls;
