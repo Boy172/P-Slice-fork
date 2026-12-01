@@ -300,7 +300,7 @@ class FreeplayState extends MusicBeatSubstate
 	override function create():Void
 	{
 		scripts = new StateScripts(this, 'FreeplayState');
-		if (scripts.call('onCreate'))
+		if (scripts.create())
 		{
 			scriptedLayout = true;
 			super.create();
