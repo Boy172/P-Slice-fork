@@ -89,6 +89,9 @@ class DesktopMenuState extends FlxBasic
 
 	override function update(elapsed:Float)
 	{
+		if (host.subState != null)
+			return;
+
 		if (!selectedSomethin)
 		{
 			if (host.controls.UI_UP_P)
