@@ -13,8 +13,15 @@ class StateScripts
 	public final name:String;
 	public final owner:FlxGroup;
 
+	public var lastFailed(default, null):Bool = false;
+
 	#if HSCRIPT_ALLOWED
+	static var hooked:Bool = false;
+	static final announced:Map<String, Bool> = new Map();
+
 	final scripts:Array<HScript> = [];
+	final strikes:Map<String, Int> = new Map();
+	final disabled:Map<String, Bool> = new Map();
 	#end
 
 	public function new(owner:FlxGroup, name:String)
@@ -22,12 +29,40 @@ class StateScripts
 		this.owner = owner;
 		this.name = name;
 		#if HSCRIPT_ALLOWED
+		hook();
 		for (path in findScripts(name))
 			load(path);
+
+		if (scripts.length > 0 && !announced.exists(name))
+		{
+			announced.set(name, true);
+			ScriptErrorLog.info('$name: ' + scripts.length + ' script(s) cargado(s)');
+		}
 		#end
 	}
 
 	#if HSCRIPT_ALLOWED
+	static function hook():Void
+	{
+		if (hooked)
+			return;
+		hooked = true;
+
+		final baseError = Iris.error;
+		Iris.error = function(x:Dynamic, ?pos:haxe.PosInfos):Void
+		{
+			baseError(x, pos);
+			ScriptErrorLog.fromIris('ERROR', x, pos);
+		};
+
+		final baseWarn = Iris.warn;
+		Iris.warn = function(x:Dynamic, ?pos:haxe.PosInfos):Void
+		{
+			baseWarn(x, pos);
+			ScriptErrorLog.fromIris('WARN', x, pos);
+		};
+	}
+
 	static function findScripts(name:String):Array<String>
 	{
 		final folders:Array<String> = [];
@@ -108,7 +143,7 @@ class StateScripts
 		}
 		catch (e:Dynamic)
 		{
-			trace('ERROR ON LOADING ($path) - $e');
+			ScriptErrorLog.error('No se pudo cargar $path: $e');
 			if (script != null)
 				script.destroy();
 		}
@@ -129,6 +164,7 @@ class StateScripts
 	public function call(func:String, ?args:Array<Dynamic>):Bool
 	{
 		var stopped:Bool = false;
+		lastFailed = false;
 		#if HSCRIPT_ALLOWED
 		for (script in scripts)
 		{
@@ -136,6 +172,11 @@ class StateScripts
 			if (script == null || !script.exists(func))
 				continue;
 
+			final id:String = Std.string(script.origin);
+			if (disabled.exists(id) || disabled.exists(id + ':' + func))
+				continue;
+
+			final before:Int = ScriptErrorLog.counter;
 			try
 			{
 				final result = script.call(func, args);
@@ -145,11 +186,54 @@ class StateScripts
 			}
 			catch (e:Dynamic)
 			{
-				trace('ERROR (${script.origin}: $func) - $e');
+				ScriptErrorLog.error('$id: $func - $e');
+			}
+
+			if (ScriptErrorLog.counter != before)
+			{
+				lastFailed = true;
+				stopped = false;
+				if (func == 'onCreate')
+				{
+					disabled.set(id, true);
+					ScriptErrorLog.error('$id desactivado: fallo en onCreate, se usa el menu normal');
+				}
+				else
+				{
+					final key:String = id + ':' + func;
+					final count:Int = (strikes.exists(key) ? strikes.get(key) : 0) + 1;
+					strikes.set(key, count);
+					if (count >= 3)
+					{
+						disabled.set(key, true);
+						ScriptErrorLog.error('$func desactivada tras 3 errores');
+					}
+				}
 			}
 		}
 		#end
 		return stopped;
+	}
+
+	public function create():Bool
+	{
+		final before:Int = owner.length;
+		final stopped:Bool = call('onCreate');
+		if (!lastFailed)
+			return stopped;
+
+		var i:Int = owner.length - 1;
+		while (i >= before)
+		{
+			final member = owner.members[i];
+			if (member != null)
+			{
+				owner.remove(member, true);
+				member.destroy();
+			}
+			i--;
+		}
+		return false;
 	}
 
 	public function set(variable:String, value:Dynamic):Void
