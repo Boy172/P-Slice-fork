@@ -51,7 +51,7 @@ class MainMenuState extends MusicBeatState
 		persistentUpdate = persistentDraw = true;
 
 		scripts = new StateScripts(this, 'MainMenuState');
-		if (scripts.call('onCreate'))
+		if (scripts.create())
 		{
 			super.create();
 			scripts.call('onCreatePost');
