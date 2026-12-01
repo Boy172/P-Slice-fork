@@ -1,6 +1,9 @@
 package mikolka.vslice.scripting;
 
+import flixel.FlxBasic;
+import flixel.FlxSprite;
 import flixel.group.FlxGroup;
+import flixel.tweens.FlxTween;
 import psychlua.LuaUtils;
 #if HSCRIPT_ALLOWED
 import psychlua.HScript;
@@ -284,10 +287,36 @@ class StateScripts
 	public function destroy():Void
 	{
 		#if HSCRIPT_ALLOWED
+		if (scripts.length > 0)
+			cancelTweensIn(owner, 0);
 		for (script in scripts)
 			if (script != null)
 				script.destroy();
 		scripts.resize(0);
 		#end
+	}
+
+	static function cancelTweensIn(group:FlxTypedGroup<FlxBasic>, depth:Int):Void
+	{
+		if (group == null || group.members == null || depth > 8)
+			return;
+
+		for (member in group.members)
+		{
+			if (member == null)
+				continue;
+
+			FlxTween.cancelTweensOf(member);
+
+			if (Std.isOfType(member, FlxSprite))
+			{
+				var sprite:FlxSprite = cast member;
+				if (sprite.scale != null)
+					FlxTween.cancelTweensOf(sprite.scale);
+			}
+
+			if (Std.isOfType(member, FlxTypedGroup))
+				cancelTweensIn(cast member, depth + 1);
+		}
 	}
 }
