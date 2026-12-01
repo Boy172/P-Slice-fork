@@ -48,7 +48,8 @@ class MainMenuState extends MusicBeatState
 		DiscordClient.changePresence("In the Menus", null);
 		#end
 
-		persistentUpdate = persistentDraw = true;
+		persistentUpdate = !stickerSubState;
+		persistentDraw = true;
 
 		scripts = new StateScripts(this, 'MainMenuState');
 		if (scripts.create())
