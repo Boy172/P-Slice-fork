@@ -304,6 +304,7 @@ class FreeplayState extends MusicBeatSubstate
 		{
 			scriptedLayout = true;
 			super.create();
+			FlxG.state.persistentUpdate = false;
 			scripts.call('onCreatePost');
 			return;
 		}
