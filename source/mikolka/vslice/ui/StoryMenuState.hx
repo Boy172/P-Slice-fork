@@ -93,7 +93,7 @@ class StoryMenuState extends MusicBeatState
 		WeekData.reloadWeekFiles(true);
 
 		scripts = new StateScripts(this, 'StoryMenuState');
-		if (scripts.call('onCreate'))
+		if (scripts.create())
 		{
 			scriptedLayout = true;
 			super.create();
