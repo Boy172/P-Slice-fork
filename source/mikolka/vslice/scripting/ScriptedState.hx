@@ -15,7 +15,7 @@ class ScriptedState extends MusicBeatState
 	{
 		scripts = new StateScripts(this, 'custom/' + scriptName);
 		persistentUpdate = persistentDraw = true;
-		scripts.call('onCreate');
+		scripts.create();
 		super.create();
 		scripts.call('onCreatePost');
 	}
