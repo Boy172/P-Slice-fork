@@ -42,11 +42,45 @@ class StateScripts
 	}
 
 	#if HSCRIPT_ALLOWED
+	static function blendModes():Dynamic
+	{
+		final modes:Dynamic = {};
+		Reflect.setField(modes, 'ADD', openfl.display.BlendMode.ADD);
+		Reflect.setField(modes, 'ALPHA', openfl.display.BlendMode.ALPHA);
+		Reflect.setField(modes, 'DARKEN', openfl.display.BlendMode.DARKEN);
+		Reflect.setField(modes, 'DIFFERENCE', openfl.display.BlendMode.DIFFERENCE);
+		Reflect.setField(modes, 'ERASE', openfl.display.BlendMode.ERASE);
+		Reflect.setField(modes, 'HARDLIGHT', openfl.display.BlendMode.HARDLIGHT);
+		Reflect.setField(modes, 'INVERT', openfl.display.BlendMode.INVERT);
+		Reflect.setField(modes, 'LAYER', openfl.display.BlendMode.LAYER);
+		Reflect.setField(modes, 'LIGHTEN', openfl.display.BlendMode.LIGHTEN);
+		Reflect.setField(modes, 'MULTIPLY', openfl.display.BlendMode.MULTIPLY);
+		Reflect.setField(modes, 'NORMAL', openfl.display.BlendMode.NORMAL);
+		Reflect.setField(modes, 'OVERLAY', openfl.display.BlendMode.OVERLAY);
+		Reflect.setField(modes, 'SCREEN', openfl.display.BlendMode.SCREEN);
+		Reflect.setField(modes, 'SHADER', openfl.display.BlendMode.SHADER);
+		Reflect.setField(modes, 'SUBTRACT', openfl.display.BlendMode.SUBTRACT);
+		Reflect.setField(modes, 'COLORDODGE', openfl.display.BlendMode.COLORDODGE);
+		Reflect.setField(modes, 'COLORBURN', openfl.display.BlendMode.COLORBURN);
+		Reflect.setField(modes, 'SOFTLIGHT', openfl.display.BlendMode.SOFTLIGHT);
+		Reflect.setField(modes, 'EXCLUSION', openfl.display.BlendMode.EXCLUSION);
+		Reflect.setField(modes, 'HUE', openfl.display.BlendMode.HUE);
+		Reflect.setField(modes, 'SATURATION', openfl.display.BlendMode.SATURATION);
+		Reflect.setField(modes, 'COLOR', openfl.display.BlendMode.COLOR);
+		Reflect.setField(modes, 'LUMINOSITY', openfl.display.BlendMode.LUMINOSITY);
+		return modes;
+	}
+
 	static function hook():Void
 	{
 		if (hooked)
 			return;
 		hooked = true;
+
+		if (!Iris.proxyImports.exists('openfl.display.BlendMode'))
+			Iris.addProxyImport('openfl.display.BlendMode', blendModes());
+		if (!Iris.proxyImports.exists('haxe.Json'))
+			Iris.addProxyImport('haxe.Json', haxe.Json);
 
 		final baseError = Iris.error;
 		Iris.error = function(x:Dynamic, ?pos:haxe.PosInfos):Void
@@ -135,6 +169,8 @@ class StateScripts
 			script.set('Difficulty', backend.Difficulty);
 			script.set('Mods', backend.Mods);
 			script.set('CoolUtil', backend.CoolUtil);
+			script.set('BlendMode', Iris.proxyImports.get('openfl.display.BlendMode'));
+			script.set('Json', haxe.Json);
 			script.set('ScriptedState', mikolka.vslice.scripting.ScriptedState);
 			script.set('FreeplayState', mikolka.vslice.freeplay.FreeplayState);
 			script.execute();
