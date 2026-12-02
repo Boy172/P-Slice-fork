@@ -41,6 +41,7 @@ import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup;
 import flixel.math.FlxPoint;
+import flixel.input.touch.FlxTouch;
 import openfl.display.BlendMode;
 import flixel.text.FlxText;
 import flixel.tweens.FlxEase;
@@ -1564,6 +1565,20 @@ class FreeplayState extends MusicBeatSubstate
 	var hintTimer:Float = 0;
 
 	#if TOUCH_CONTROLS_ALLOWED
+	function djTouched(touch:FlxTouch):Bool
+	{
+		if (dj == null || dj.width <= 0 || dj.height <= 0)
+			return false;
+
+		final margin:Float = 24;
+		var point:FlxPoint = touch.getWorldPosition(funnyCam, FlxPoint.get());
+		var left:Float = dj.x + dj.relativeX - margin;
+		var top:Float = dj.y + dj.relativeY - margin;
+		var hit:Bool = point.x >= left && point.x <= left + dj.width + margin * 2 && point.y >= top && point.y <= top + dj.height + margin * 2;
+		point.put();
+		return hit;
+	}
+
 	function updateTouchShortcuts(elapsed:Float):Void
 	{
 		djTapRequested = false;
@@ -1588,7 +1603,7 @@ class FreeplayState extends MusicBeatSubstate
 				favHoldConsumed = false;
 
 				var target:Int = 0;
-				if (dj != null && touch.overlaps(dj, funnyCam))
+				if (djTouched(touch))
 					target = 1;
 				else if (curSelected != 0 && curCapsule != null && touch.overlaps(curCapsule, funnyCam))
 					target = 2;
@@ -1688,6 +1703,13 @@ class FreeplayState extends MusicBeatSubstate
 		#if TOUCH_CONTROLS_ALLOWED
 		updateTouchShortcuts(elapsed);
 		#end
+
+		if (backRequested && busy)
+		{
+			backRequested = false;
+			if (capsuleOptionsMenu != null)
+				capsuleOptionsMenu.requestClose();
+		}
 
 		if (!busy)
 		{
