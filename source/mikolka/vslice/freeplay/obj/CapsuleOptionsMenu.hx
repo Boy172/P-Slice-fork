@@ -10,6 +10,7 @@ class CapsuleOptionsMenu extends FlxSpriteGroup
 
   var queueDestroy:Bool = false;
   var busy:Bool = false;
+  var openTime:Float = 0;
 
   var instrumentalIds:Array<String> = [''];
   var currentInstrumentalIndex:Int = 0;
@@ -54,9 +55,34 @@ class CapsuleOptionsMenu extends FlxSpriteGroup
     capsuleMenuBG.animation.play('open', true);
   }
 
+  public function requestClose():Void
+  {
+    if (busy) return;
+    busy = true;
+    close();
+  }
+
+  #if TOUCH_CONTROLS_ALLOWED
+  function centerTapped():Bool
+  {
+    var cam:FlxCamera = cameras[0];
+    for (touch in FlxG.touches.list)
+    {
+      if (touch == null || !touch.justPressed) continue;
+
+      var point:FlxPoint = touch.getWorldPosition(cam, FlxPoint.get());
+      var hit:Bool = point.x >= leftArrow.x + leftArrow.width && point.x <= rightArrow.x && point.y >= y && point.y <= y + capsuleMenuBG.height;
+      point.put();
+      if (hit) return true;
+    }
+    return false;
+  }
+  #end
+
   public override function update(elapsed:Float):Void
   {
     super.update(elapsed);
+    openTime += elapsed;
 
     if (queueDestroy)
     {
@@ -102,7 +128,7 @@ class CapsuleOptionsMenu extends FlxSpriteGroup
         if (currentInstrumental.text == '') currentInstrumental.text = 'Default';
     }
 
-    if ((parent.getControls().ACCEPT #if TOUCH_CONTROLS_ALLOWED || parent.touchPad?.buttonA.justPressed #end) && !busy)
+    if ((parent.getControls().ACCEPT #if TOUCH_CONTROLS_ALLOWED || parent.touchPad?.buttonA.justPressed || (openTime > 0.25 && centerTapped()) #end) && !busy)
     {
       busy = true;
       onConfirm(instrumentalIds[currentInstrumentalIndex] ?? '');
