@@ -13,7 +13,6 @@ import backend.InputFormatter;
 import mobile.options.MobileOptionsSubState;
 import mikolka.vslice.components.FunkinBackButton;
 import mikolka.vslice.components.SwipeValueInput;
-import flixel.util.FlxGradient;
 import flixel.util.FlxSpriteUtil;
 
 class BaseOptionsMenu extends MusicBeatSubstate
@@ -37,8 +36,6 @@ class BaseOptionsMenu extends MusicBeatSubstate
 	public var bg:FlxSprite;
 
 	static inline var ACCENT:FlxColor = 0xFFEA71FD;
-	static inline var BG_TOP:FlxColor = 0xFF0B0B12;
-	static inline var BG_BOTTOM:FlxColor = 0xFF1B1B29;
 	static inline var PANEL_FILL:FlxColor = 0xFF14141D;
 	static inline var PANEL_BORDER:FlxColor = 0xFF2C2C3E;
 	static inline var SELECTOR_FILL:FlxColor = 0xFF26263A;
@@ -81,8 +78,7 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		for (customOption in CustomSettings.optionsFor(Type.getClassName(Type.getClass(this))))
 			addOption(customOption);
 
-		bg = FlxGradient.createGradientFlxSprite(FlxG.width, FlxG.height, [BG_TOP, BG_BOTTOM]);
-		bg.scrollFactor.set();
+		bg = OptionsState.createBackground();
 		add(bg);
 
 		panelX = Math.max(MobileScaleMode.gameCutoutSize.x / 2, 0) + 80;
