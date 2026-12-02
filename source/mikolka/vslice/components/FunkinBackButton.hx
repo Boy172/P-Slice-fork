@@ -6,6 +6,10 @@ import flixel.input.touch.FlxTouch;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxSignal;
+#if TOUCH_CONTROLS_ALLOWED
+import mobile.backend.MobileData;
+import mobile.objects.TouchPad;
+#end
 
 class FunkinBackButton extends FlxSprite
 {
@@ -15,12 +19,18 @@ class FunkinBackButton extends FlxSprite
 	public var playSound:Bool = true;
 	public var handleAndroidBack:Bool = true;
 	public var restingOpacity:Float;
+	public var padMode:String = 'B';
+	public var allowPadStyle:Bool = true;
 	public var confirming(get, never):Bool;
 
 	var _confirming:Bool = false;
 	var held:Bool = false;
 	var instant:Bool = false;
 	var activeTouchID:Int = -1;
+	var padStyle:Bool = false;
+	#if TOUCH_CONTROLS_ALLOWED
+	var pad:TouchPad;
+	#end
 
 	function get_confirming():Bool
 	{
@@ -57,6 +67,15 @@ class FunkinBackButton extends FlxSprite
 
 		super.update(elapsed);
 
+		#if TOUCH_CONTROLS_ALLOWED
+		syncStyle();
+		if (padStyle)
+		{
+			updatePad(elapsed);
+			return;
+		}
+		#end
+
 		if (!enabled || _confirming) return;
 
 		for (touch in FlxG.touches.list)
@@ -84,6 +103,70 @@ class FunkinBackButton extends FlxSprite
 			}
 		}
 	}
+
+	#if TOUCH_CONTROLS_ALLOWED
+	function syncStyle():Void
+	{
+		if (allowPadStyle && TouchPadHider.hidden && MobileData.actionModes.exists(padMode))
+		{
+			if (pad == null)
+				pad = new TouchPad('NONE', padMode);
+		}
+		else if (pad != null)
+			pad = FlxDestroyUtil.destroy(pad);
+
+		padStyle = pad != null;
+	}
+
+	function updatePad(elapsed:Float):Void
+	{
+		if (!enabled) return;
+
+		if (pad.cameras != cameras)
+			pad.cameras = cameras;
+
+		pad.update(elapsed);
+
+		if (pad.buttonB.justPressed)
+			firePad();
+	}
+
+	function firePad():Void
+	{
+		if (instant)
+		{
+			onConfirmEnd.dispatch();
+			return;
+		}
+
+		if (playSound)
+			FlxG.sound.play(Paths.sound('cancelMenu'));
+		onConfirmStart.dispatch();
+		onConfirmEnd.dispatch();
+	}
+
+	override function draw():Void
+	{
+		syncStyle();
+		if (!padStyle)
+		{
+			super.draw();
+			return;
+		}
+
+		if (pad.cameras != cameras)
+			pad.cameras = cameras;
+
+		pad.x = Math.max(0, x - (FlxG.width - 230));
+
+		var fade:Float = restingOpacity > 0 ? Math.min(1, alpha / restingOpacity) : alpha;
+		var target:Float = ClientPrefs.data.controlsAlpha * fade;
+		if (pad.alpha != target)
+			pad.alpha = target;
+
+		pad.draw();
+	}
+	#end
 
 	function isTouchOver(touch:FlxTouch):Bool
 	{
@@ -161,6 +244,9 @@ class FunkinBackButton extends FlxSprite
 
 	override function destroy():Void
 	{
+		#if TOUCH_CONTROLS_ALLOWED
+		pad = FlxDestroyUtil.destroy(pad);
+		#end
 		FlxTween.cancelTweensOf(this);
 		onConfirmStart.removeAll();
 		onConfirmEnd.removeAll();
