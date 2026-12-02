@@ -76,6 +76,7 @@ class TouchPadHider
 		editorBackOwner = root;
 		editorBack = new FunkinBackButton(FlxG.width - 230 - MobileScaleMode.gameCutoutSize.x / 2, 10, leaveEditors, 1.0);
 		editorBack.handleAndroidBack = false;
+		editorBack.padMode = 'B_TOP';
 		root.add(editorBack);
 	}
 
