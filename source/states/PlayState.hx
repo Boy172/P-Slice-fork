@@ -1754,14 +1754,10 @@ class PlayState extends MusicBeatState
 		var playerStrumLineY = strumLineY;
 
 		#if TOUCH_CONTROLS_ALLOWED
-		final isHitboxArrowMode = ClientPrefs.data.extraHints == "ARROWS" && ClientPrefs.data.middleScroll;
-		if(isHitboxArrowMode && ClientPrefs.data.downScroll) playerStrumLineY -= 50;
-		Note.swagWidth = 160 * (isHitboxArrowMode ? 0.8 : 0.7);
-		#else
-		final isHitboxArrowMode = false;
+		Note.swagWidth = 160 * 0.7;
 		#end
 
-		final wideLayout:Bool = !ClientPrefs.data.middleScroll && !isHitboxArrowMode && FlxG.width > FlxG.initialWidth;
+		final wideLayout:Bool = !ClientPrefs.data.middleScroll && FlxG.width > FlxG.initialWidth;
 		final wideCutout:Float = FlxG.width - FlxG.initialWidth;
 		if (wideLayout && !ClientPrefs.data.downScroll)
 		{
@@ -1805,19 +1801,7 @@ class PlayState extends MusicBeatState
 
 		if (player == 1)
 		{
-			if (isHitboxArrowMode)
-			{
-				var playerArrowScale = isPixelStage? 1.2*daPixelZoom : 0.8;
-				final ARROW_SPREAD = 30;
-				babyArrow.scale.set(playerArrowScale,playerArrowScale);
-				babyArrow.updateHitbox();
-				babyArrow.x -= 25;
-				if (i > 1)
-					babyArrow.x += ARROW_SPREAD;
-				else 
-					babyArrow.x -= ARROW_SPREAD;
-			}
-			else if(!ClientPrefs.data.middleScroll){
+			if(!ClientPrefs.data.middleScroll){
 				babyArrow.x += (FlxG.width-FlxG.initialWidth)/2;
 			}
 			playerStrums.add(babyArrow);
@@ -1830,12 +1814,8 @@ class PlayState extends MusicBeatState
 				if (i > 1)
 				{ // Up and Right
 					babyArrow.x = FlxG.width - 310 - 168 - 100;
-					if(isHitboxArrowMode)
-						babyArrow.x += 40;
 					// babyArrow.x += FlxG.width / 2 + 25;
 				}
-				else if(isHitboxArrowMode)
-					babyArrow.x -= 90;
 			}
 			opponentStrums.add(babyArrow);
 		}
