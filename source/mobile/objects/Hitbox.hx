@@ -76,16 +76,22 @@ class Hitbox extends MobileInputManager
 				add(buttonRight = createHint(HITBOX_NOTE_SIZE * 3, offsetSec, HITBOX_NOTE_SIZE, Std.int(FlxG.height / 4) * 3, colorMap[3]));
 				add(buttonExtra2 = createHint(Std.int(FlxG.width / 2), offsetFir, Std.int(FlxG.width / 2), Std.int(FlxG.height / 4), colorMap[5]));
 				add(buttonExtra = createHint(0, offsetFir, Std.int(FlxG.width / 2), Std.int(FlxG.height / 4), colorMap[4]));
-			case ARROWS: // This is a special case
-				final SCREEN_MIDDLE = FlxG.width/2;
-				final ARROW_HITBOX_SIZE = 270;
-				final ARROW_DISTANCE = 220;
-				final ARROW_SPREAD = 30;
+			case ARROWS:
+				final HINT_WIDTH:Float = 146;
+				final HINT_HEIGHT:Float = 149;
+				final NOTE_SPACING:Float = 80;
+				final ZONE_PAD_TOP:Float = 60;
+				final stride:Float = HINT_WIDTH + NOTE_SPACING;
+				final xPos:Float = Math.floor((FlxG.width - stride * 4) / 2);
+				final yPos:Float = Math.floor(FlxG.height - HINT_HEIGHT * 2 - 24);
+				final zoneY:Float = Math.max(0, yPos - ZONE_PAD_TOP);
+				final zoneHeight:Float = FlxG.height - zoneY;
+				final zoneX:Float = xPos - NOTE_SPACING / 2;
 
-				add(buttonLeft = createHint(SCREEN_MIDDLE-(ARROW_DISTANCE*1.5)-(ARROW_HITBOX_SIZE/2) - ARROW_SPREAD, 0, ARROW_HITBOX_SIZE, FlxG.height, colorMap[0]));
-				add(buttonDown = createHint(SCREEN_MIDDLE-(ARROW_DISTANCE*0.5)-(ARROW_HITBOX_SIZE/2)-ARROW_SPREAD, 0, ARROW_HITBOX_SIZE, FlxG.height, colorMap[1]));
-				add(buttonUp = createHint(SCREEN_MIDDLE+(ARROW_DISTANCE*0.5)-(ARROW_HITBOX_SIZE/2)+ARROW_SPREAD, 0, ARROW_HITBOX_SIZE, FlxG.height, colorMap[2]));
-				add(buttonRight = createHint(SCREEN_MIDDLE+(ARROW_DISTANCE*1.5)-(ARROW_HITBOX_SIZE/2)+ARROW_SPREAD, 0, ARROW_HITBOX_SIZE, FlxG.height, colorMap[3]));
+				add(buttonLeft = createArrowHint(0, zoneX, zoneY, stride, zoneHeight, xPos, yPos, HINT_WIDTH));
+				add(buttonDown = createArrowHint(1, zoneX + stride, zoneY, stride, zoneHeight, xPos + stride, yPos, HINT_WIDTH));
+				add(buttonUp = createArrowHint(2, zoneX + stride * 2, zoneY, stride, zoneHeight, xPos + stride * 2, yPos, HINT_WIDTH));
+				add(buttonRight = createArrowHint(3, zoneX + stride * 3, zoneY, stride, zoneHeight, xPos + stride * 3, yPos, HINT_WIDTH));
 		}
 
 		for (button in Reflect.fields(this))
@@ -116,6 +122,23 @@ class Hitbox extends MobileInputManager
 			if (Std.isOfType(field, TouchButton))
 				Reflect.setField(this, fieldName, FlxDestroyUtil.destroy(field));
 		}
+	}
+
+	private function createArrowHint(lane:Int, zoneX:Float, zoneY:Float, zoneWidth:Float, zoneHeight:Float, arrowX:Float, arrowY:Float, arrowWidth:Float):TouchButton
+	{
+		var hint:ArrowHint = new ArrowHint(lane, zoneX, zoneY, zoneWidth, zoneHeight, arrowX, arrowY, arrowWidth, ClientPrefs.data.controlsAlpha,
+			hitboxType != NONE);
+		hint.onDown.callback = function()
+		{
+			hint.press();
+			onButtonDown.dispatch(hint);
+		}
+		hint.onOut.callback = hint.onUp.callback = function()
+		{
+			hint.release();
+			onButtonUp.dispatch(hint);
+		}
+		return hint;
 	}
 
 	private function createHint(X:Float, Y:Float, Width:Float, Height:Float, Color:Int = 0xFFFFFF):TouchButton
