@@ -230,9 +230,14 @@ class ClientPrefs {
 		defaultMobileBinds = mobileBinds.copy();
 	}
 
+	public static var forcedDownScroll:Null<Bool> = null;
+
 	public static function saveSettings() {
+		var liveDownScroll:Bool = data.downScroll;
+		if (forcedDownScroll != null) data.downScroll = forcedDownScroll;
 		for (key in Reflect.fields(data))
 			Reflect.setField(FlxG.save.data, key, Reflect.field(data, key));
+		data.downScroll = liveDownScroll;
 
 		#if ACHIEVEMENTS_ALLOWED Achievements.save(); #end
 		FlxG.save.flush();
