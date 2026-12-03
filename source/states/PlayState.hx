@@ -287,8 +287,20 @@ class PlayState extends MusicBeatState
 	public var luaTouchPad:TouchPad;
 	#end
 
+	public static var arrowsLayout:Bool = false;
+
 	override public function create()
 	{
+		#if TOUCH_CONTROLS_ALLOWED
+		arrowsLayout = ClientPrefs.data.extraHints == "ARROWS" && controls.mobileC;
+		if (arrowsLayout)
+		{
+			if (ClientPrefs.forcedDownScroll == null) ClientPrefs.forcedDownScroll = ClientPrefs.data.downScroll;
+			ClientPrefs.data.downScroll = true;
+		}
+		#else
+		arrowsLayout = false;
+		#end
 		// trace('Playback Rate: ' + playbackRate);
 		_lastLoadedModDirectory = Mods.currentModDirectory;
 		#if STRICT_LOADING_SCREEN
@@ -1788,7 +1800,7 @@ class PlayState extends MusicBeatState
 		{
 			// babyArrow.y -= 10;
 			babyArrow.alpha = 0;
-			if (babyArrow.vslice)
+			if (babyArrow.vslice && !arrowsLayout)
 			{
 				babyArrow.y -= 10;
 				FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: targetAlpha}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
@@ -1823,11 +1835,43 @@ class PlayState extends MusicBeatState
 		strumLineNotes.add(babyArrow);
 		babyArrow.playerPosition();
 
-		if (wideLayout)
+		if (arrowsLayout)
+			placeArrowsStrum(babyArrow, i, player);
+		else if (wideLayout)
 		{
 			var wideBase:Float = player == 1 ? (FlxG.width / 2 + 64 + wideCutout * 0.2) : (52 + wideCutout * 0.4);
 			babyArrow.x = wideBase + Note.swagWidth * i;
 		}
+	}
+}
+
+function placeArrowsStrum(strum:StrumNote, lane:Int, player:Int):Void
+{
+	final amp:Float = (FlxG.width / FlxG.height) / (FlxG.initialWidth / FlxG.initialHeight);
+
+	if (player == 1)
+	{
+		final factor:Float = (FlxG.initialHeight / FlxG.initialWidth) * 1.95;
+		final spacing:Float = 112 * (FlxG.initialHeight / FlxG.initialWidth) * 2.8 * factor;
+		final pair:Float = 35 * amp;
+		final offsets:Array<Float> = [-2 * pair, spacing - 2 * pair, 2 * spacing + pair, 3 * spacing + pair];
+
+		strum.scale.set(strum.scale.x * factor, strum.scale.y * factor);
+		strum.updateHitbox();
+		strum.playAnim('static', true);
+
+		strum.x = (FlxG.width - spacing * 4) / 2 + 48 + offsets[lane % 4];
+		strum.y = (FlxG.height - strum.height) * 0.95 - 24 + (isPixelStage ? -10 : 10);
+	}
+	else
+	{
+		final mini:Float = 0.372 * amp;
+		strum.scale.set(strum.scale.x * mini, strum.scale.y * mini);
+		strum.updateHitbox();
+		strum.playAnim('static', true);
+
+		strum.x = (FlxG.width - FlxG.initialWidth) / 2 + 18 + strum.width * 1.077 * lane;
+		strum.y = 7;
 	}
 }
 
@@ -2082,6 +2126,8 @@ override public function update(elapsed:Float)
 			var dunceNote:Note = unspawnNotes.shift();
 			notes.insert(0, dunceNote);
 			dunceNote.spawned = true;
+			if (arrowsLayout && !dunceNote.mustPress)
+				dunceNote.visible = false;
 
 			#if LUA_ALLOWED
 			if (luaArray.length > 0)
@@ -4145,6 +4191,14 @@ public function spawnNoteSplash(note:Note, strum:StrumNote)
 
 override function destroy()
 {
+	#if TOUCH_CONTROLS_ALLOWED
+	if (ClientPrefs.forcedDownScroll != null)
+	{
+		ClientPrefs.data.downScroll = ClientPrefs.forcedDownScroll;
+		ClientPrefs.forcedDownScroll = null;
+	}
+	arrowsLayout = false;
+	#end
 	if (psychlua.CustomSubstate.instance != null)
 	{
 		closeSubState();
