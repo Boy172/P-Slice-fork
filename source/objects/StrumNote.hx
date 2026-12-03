@@ -12,9 +12,7 @@ class StrumNote extends FlxSprite
 	public var vslice:Bool = false;
 	public var isHeld:Void->Bool = null;
 	var confirmTimer:Float = 0;
-	var visibleSize:FlxPoint = null;
 	static inline var CONFIRM_HOLD_TIME:Float = 0.15;
-	public static inline var VSLICE_TEXTURE:String = 'noteStrumline';
 	private var noteData:Int = 0;
 	public var direction:Float = 90;
 	public var downScroll:Bool = false;
@@ -64,8 +62,7 @@ class StrumNote extends FlxSprite
 		var customSkin:String = skin + Note.getNoteSkinPostfix();
 		if(Paths.fileExists('images/$customSkin.png', IMAGE)) skin = customSkin;
 
-		if(useVSlice && ClientPrefs.data.vsliceStrums && !PlayState.isPixelStage && skin == Note.defaultNoteSkin && Note.getNoteSkinPostfix() == '' && Paths.fileExists('images/' + VSLICE_TEXTURE + '.png', IMAGE))
-			skin = VSLICE_TEXTURE;
+		vslice = useVSlice && ClientPrefs.data.vsliceStrums;
 
 		texture = skin; //Load texture and anims
 		scrollFactor.set();
@@ -77,32 +74,7 @@ class StrumNote extends FlxSprite
 		var lastAnim:String = null;
 		if(animation.curAnim != null) lastAnim = animation.curAnim.name;
 
-		vslice = texture == VSLICE_TEXTURE;
-		if(vslice) useRGBShader = false;
-		else if(PlayState.SONG == null || !PlayState.SONG.disableNoteRGB) useRGBShader = true;
-		if(!useRGBShader && rgbShader != null) rgbShader.enabled = false;
-
-		if(vslice)
-		{
-			frames = Paths.getSparrowAtlas(texture);
-			var dir:String = ['Left', 'Down', 'Up', 'Right'][Std.int(Math.abs(noteData) % 4)];
-			animation.addByPrefix('static', 'static' + dir + '0', 24, false);
-			animation.addByPrefix('press', 'press' + dir + '0', 24, false);
-			animation.addByPrefix('pressed', 'press' + dir + '0', 24, false);
-			animation.addByPrefix('confirm', 'confirm' + dir + '0', 24, false);
-			animation.addByPrefix('confirm-hold', 'confirm' + dir + '0', 24, false);
-
-			antialiasing = ClientPrefs.data.antialiasing;
-			scale.set(0.7, 0.7);
-
-			var staticAnim = animation.getByName('static');
-			if(staticAnim != null && staticAnim.frames.length > 0)
-			{
-				var staticFrame = frames.frames[staticAnim.frames[0]];
-				visibleSize = FlxPoint.get(staticFrame.frame.width, staticFrame.frame.height);
-			}
-		}
-		else if(PlayState.isPixelStage)
+		if(PlayState.isPixelStage)
 		{
 			loadGraphic(Paths.image('pixelUI/' + texture));
 			width = width / 4;
@@ -172,18 +144,6 @@ class StrumNote extends FlxSprite
 		if(lastAnim != null)
 		{
 			playAnim(lastAnim, true);
-		}
-	}
-
-	override function updateHitbox()
-	{
-		super.updateHitbox();
-		if(vslice && visibleSize != null)
-		{
-			width = visibleSize.x * Math.abs(scale.x);
-			height = visibleSize.y * Math.abs(scale.y);
-			centerOffsets();
-			centerOrigin();
 		}
 	}
 
