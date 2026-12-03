@@ -338,7 +338,61 @@ class Paths
 			}
 			folderOrImg = image(Path.join([folderOrImg, "spritemap1"]));
 		}
-		spr.loadAtlasEx(folderOrImg, spriteJson, animationJson);
+		spr.loadAtlasEx(folderOrImg, spriteJson, convertAtlasMatrices(animationJson));
+	}
+
+	static function convertAtlasMatrices(source:Dynamic):Dynamic
+	{
+		if (!Std.isOfType(source, String))
+			return source;
+
+		var text:String = cast source;
+		if (text.indexOf('"MX"') == -1 && text.indexOf('"Matrix"') == -1)
+			return source;
+
+		if (text.charCodeAt(0) == 0xFEFF)
+			text = text.substr(1);
+
+		var data:Dynamic = null;
+		try
+		{
+			data = haxe.Json.parse(text);
+		}
+		catch (e:Dynamic)
+		{
+			return source;
+		}
+
+		walkAtlasMatrices(data);
+		return haxe.Json.stringify(data);
+	}
+
+	static function walkAtlasMatrices(node:Dynamic):Void
+	{
+		if (node == null || Std.isOfType(node, String) || !Reflect.isObject(node))
+			return;
+
+		if (Std.isOfType(node, Array))
+		{
+			for (item in (node : Array<Dynamic>))
+				walkAtlasMatrices(item);
+			return;
+		}
+
+		for (key in ['MX', 'Matrix'])
+		{
+			var value:Dynamic = Reflect.field(node, key);
+			if (value != null && Std.isOfType(value, Array) && (value : Array<Dynamic>).length == 6)
+			{
+				var m:Array<Dynamic> = value;
+				if (!Reflect.hasField(node, 'M3D') && !Reflect.hasField(node, 'Matrix3D'))
+					Reflect.setField(node, 'M3D', [m[0], m[1], 0, 0, m[2], m[3], 0, 0, 0, 0, 1, 0, m[4], m[5], 0, 1]);
+				Reflect.deleteField(node, key);
+			}
+		}
+
+		for (field in Reflect.fields(node))
+			walkAtlasMatrices(Reflect.field(node, field));
 	}
 	#end
 }
