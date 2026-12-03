@@ -6,14 +6,13 @@ import flixel.input.keyboard.FlxKey;
 import flixel.input.gamepad.FlxGamepad;
 import flixel.input.gamepad.FlxGamepadInputID;
 import flixel.input.gamepad.FlxGamepadManager;
-import objects.MiniToggle;
+import objects.CheckboxThingie;
 import objects.AttachedText;
 import options.Option;
 import backend.InputFormatter;
 import mobile.options.MobileOptionsSubState;
 import mikolka.vslice.components.FunkinBackButton;
 import mikolka.vslice.components.SwipeValueInput;
-import flixel.util.FlxSpriteUtil;
 
 class BaseOptionsMenu extends MusicBeatSubstate
 {
@@ -23,10 +22,9 @@ class BaseOptionsMenu extends MusicBeatSubstate
 	private var optionsArray:Array<Option>;
 
 	private var grpOptions:FlxTypedGroup<Alphabet>;
-	private var checkboxGroup:FlxTypedGroup<MiniToggle>;
+	private var checkboxGroup:FlxTypedGroup<CheckboxThingie>;
 	private var grpTexts:FlxTypedGroup<AttachedText>;
 
-	private var selector:FlxSprite;
 	private var descBox:FlxSprite;
 	private var descText:FlxText;
 
@@ -34,25 +32,6 @@ class BaseOptionsMenu extends MusicBeatSubstate
 	public var rpcTitle:String;
 
 	public var bg:FlxSprite;
-
-	static inline var ACCENT:FlxColor = 0xFFEA71FD;
-	static inline var PANEL_FILL:FlxColor = 0xFF14141D;
-	static inline var PANEL_BORDER:FlxColor = 0xFF2C2C3E;
-	static inline var SELECTOR_FILL:FlxColor = 0xFF26263A;
-	static inline var TEXT_DIM:FlxColor = 0xFF9A9AB0;
-	static inline var VALUE_DIM:FlxColor = 0xFF7A7A92;
-	static inline var DESC_COLOR:FlxColor = 0xFFD6D6E6;
-	static inline var TEXT_SCALE:Float = 0.55;
-	static inline var TEXT_CENTER:Float = 42;
-	static inline var ROW_PITCH:Float = 62;
-	static inline var ROW_HEIGHT:Int = 56;
-	static inline var PANEL_TOP:Float = 108;
-	static inline var PANEL_HEIGHT:Int = 470;
-	static inline var SELECT_CENTER_Y:Float = 343;
-
-	var panelX:Float = 0;
-	var panelWidth:Float = 0;
-	var valueRight:Float = 0;
 
 	var swipe:SwipeValueInput;
 	var backButton:FunkinBackButton;
@@ -78,24 +57,12 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		for (customOption in CustomSettings.optionsFor(Type.getClassName(Type.getClass(this))))
 			addOption(customOption);
 
-		bg = OptionsState.createBackground();
+		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
+		bg.color = 0xFFea71fd;
+		bg.setGraphicSize(Std.int(bg.width * 1.175));
+		bg.screenCenter();
+		bg.antialiasing = ClientPrefs.data.antialiasing;
 		add(bg);
-
-		panelX = Math.max(MobileScaleMode.gameCutoutSize.x / 2, 0) + 80;
-		panelWidth = FlxG.width - panelX * 2;
-		valueRight = panelX + panelWidth - 44;
-
-		var panel:FlxSprite = makePanel(Std.int(panelWidth), PANEL_HEIGHT);
-		panel.setPosition(panelX, PANEL_TOP);
-		add(panel);
-
-		selector = new FlxSprite(panelX + 12, SELECT_CENTER_Y - ROW_HEIGHT / 2);
-		selector.makeGraphic(Std.int(panelWidth - 24), ROW_HEIGHT, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawRoundRect(selector, 0, 0, selector.width, ROW_HEIGHT, 26, 26, SELECTOR_FILL);
-		FlxSpriteUtil.drawRoundRect(selector, 14, 14, 5, ROW_HEIGHT - 28, 5, 5, ACCENT);
-		selector.antialiasing = ClientPrefs.data.antialiasing;
-		selector.scrollFactor.set();
-		add(selector);
 
 		grpOptions = new FlxTypedGroup<Alphabet>();
 		add(grpOptions);
@@ -103,53 +70,48 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		grpTexts = new FlxTypedGroup<AttachedText>();
 		add(grpTexts);
 
-		checkboxGroup = new FlxTypedGroup<MiniToggle>();
+		checkboxGroup = new FlxTypedGroup<CheckboxThingie>();
 		add(checkboxGroup);
 
-		var titleText:FlxText = new FlxText(panelX, 36, panelWidth, title.toUpperCase(), 40);
-		titleText.setFormat(Paths.font("vcr.ttf"), 40, FlxColor.WHITE, LEFT);
-		titleText.scrollFactor.set();
-		add(titleText);
-
-		if (title != '')
-		{
-			var titleBar:FlxSprite = new FlxSprite(panelX, 90).makeGraphic(56, 4, ACCENT);
-			titleBar.scrollFactor.set();
-			add(titleBar);
-		}
-
-		descBox = makePanel(Std.int(panelWidth), 96);
-		descBox.setPosition(panelX, 600);
+		descBox = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+		descBox.alpha = 0.6;
 		add(descBox);
 
-		descText = new FlxText(panelX + 30, 600, panelWidth - 60, "", 22);
-		descText.setFormat(Paths.font("vcr.ttf"), 22, DESC_COLOR, CENTER);
+		var titleText:Alphabet = new Alphabet(75, 45, title, true);
+		titleText.setScale(0.6);
+		titleText.alpha = 0.4;
+		add(titleText);
+
+		var txtWidthOffset:Float = Math.max(MobileScaleMode.gameCutoutSize.x / 2,50);
+
+		descText = new FlxText(txtWidthOffset, 600, FlxG.width-(txtWidthOffset*2), "", 32);
+		descText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		descText.scrollFactor.set();
+		descText.borderSize = 2.4;
 		add(descText);
 
-		var rowX:Float = panelX + 56;
+		var cutoutSize = MobileScaleMode.gameCutoutSize.x / 2;
 		for (i in 0...optionsArray.length)
 		{
-			var optionText:Alphabet = new Alphabet(rowX, SELECT_CENTER_Y - TEXT_CENTER * TEXT_SCALE, optionsArray[i].name, false);
-			optionText.setScale(TEXT_SCALE);
+			var optionText:Alphabet = new Alphabet(cutoutSize+220, 260, optionsArray[i].name, false);
 			optionText.isMenuItem = true;
-			optionText.distancePerItem.set(0, ROW_PITCH / 1.3);
+			/*optionText.forceX = 300;
+				optionText.yMult = 90; */
 			optionText.targetY = i;
 			grpOptions.add(optionText);
 
 			if (optionsArray[i].type == BOOL)
 			{
-				var toggle:MiniToggle = new MiniToggle(0, 0, Std.string(optionsArray[i].getValue()) == 'true');
-				toggle.sprTracker = optionText;
-				toggle.offsetX = valueRight - MiniToggle.TRACK_WIDTH - rowX;
-				toggle.offsetY = TEXT_CENTER * TEXT_SCALE - MiniToggle.TRACK_HEIGHT / 2;
-				toggle.ID = i;
-				checkboxGroup.add(toggle);
+				var checkbox:CheckboxThingie = new CheckboxThingie(optionText.x - 105, optionText.y, Std.string(optionsArray[i].getValue()) == 'true');
+				checkbox.sprTracker = optionText;
+				checkbox.ID = i;
+				checkboxGroup.add(checkbox);
 			}
 			else
 			{
-				var valueText:AttachedText = new AttachedText('' + optionsArray[i].getValue(), valueRight - rowX, 0, false, TEXT_SCALE);
-				valueText.alignment = RIGHT;
+				optionText.x -= 80;
+				optionText.startPosition.x -= 80;
+				var valueText:AttachedText = new AttachedText('' + optionsArray[i].getValue(), optionText.width + 60);
 				valueText.sprTracker = optionText;
 				valueText.copyAlpha = true;
 				valueText.ID = i;
@@ -165,17 +127,14 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		#if TOUCH_CONTROLS_ALLOWED
 		addTouchPad('LEFT_FULL', 'A_B_C');
 
-		var button = new TouchZone(panelX + 12, SELECT_CENTER_Y - ROW_HEIGHT / 2, panelWidth - 24, ROW_HEIGHT, FlxColor.PURPLE);
+		var button = new TouchZone(85, 300, 1070, 100, FlxColor.PURPLE);
 
-		var scroll = new ScrollableObject(-0.014, 100, 0, FlxG.width - 200, FlxG.height, button);
+		var scroll = new ScrollableObject(-0.008, 100, 0, FlxG.width - 200, FlxG.height, button);
 		scroll.onPartialScroll.add(delta ->
 		{
 			if (!swipe.horizontal)
 				changeSelection(delta, false);
 		});
-		// scroll.onFullScroll.add(delta ->
-		// {
-		// });
 		scroll.onFullScrollSnap.add(() -> changeSelection(0, true));
 		scroll.onTap.add(() ->
 		{
@@ -189,52 +148,6 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		backButton = new FunkinBackButton(FlxG.width - 230, FlxG.height - 200, () -> closeMenu(false), 1.0);
 		add(backButton);
 		#end
-	}
-
-	function makePanel(width:Int, height:Int):FlxSprite
-	{
-		var panel:FlxSprite = new FlxSprite();
-		panel.makeGraphic(width, height, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawRoundRect(panel, 1, 1, width - 2, height - 2, 36, 36, PANEL_FILL, {thickness: 2, color: PANEL_BORDER});
-		panel.antialiasing = ClientPrefs.data.antialiasing;
-		panel.scrollFactor.set();
-		return panel;
-	}
-
-	function tintAlphabet(text:Alphabet, color:FlxColor)
-	{
-		if (text == null)
-			return;
-		for (member in text.members)
-			if (member != null)
-				member.color = color;
-	}
-
-	function refreshRowStyle()
-	{
-		if (selector == null)
-			return;
-		for (num => item in grpOptions.members)
-			tintAlphabet(item, num == curSelected ? FlxColor.WHITE : TEXT_DIM);
-		for (text in grpTexts)
-			tintAlphabet(text, text.ID == curSelected ? ACCENT : VALUE_DIM);
-	}
-
-	function updateRowFade()
-	{
-		var anchorY:Float = SELECT_CENTER_Y - TEXT_CENTER * TEXT_SCALE;
-		var panelBottom:Float = PANEL_TOP + PANEL_HEIGHT;
-		for (item in grpOptions.members)
-		{
-			var distance:Float = Math.abs(item.y - anchorY) / ROW_PITCH;
-			var alpha:Float = distance < 1 ? 1 - distance * 0.28 : 0.72 - (distance - 1) * 0.17;
-			var center:Float = item.y + TEXT_CENTER * TEXT_SCALE;
-			var edge:Float = Math.min(center - PANEL_TOP, panelBottom - center) / (ROW_PITCH * 0.6);
-			alpha = FlxMath.bound(alpha, 0, 1) * FlxMath.bound(edge, 0, 1);
-			if (Math.abs(item.alpha - alpha) > 0.01)
-				item.alpha = alpha;
-			item.visible = alpha > 0.02;
-		}
 	}
 
 	function setBackTouchButton(show:Bool)
@@ -293,8 +206,6 @@ class BaseOptionsMenu extends MusicBeatSubstate
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
-
-		updateRowFade();
 
 		swipe.enabled = !bindingKey && !closing;
 		swipe.update(elapsed);
@@ -376,7 +287,6 @@ class BaseOptionsMenu extends MusicBeatSubstate
 
 										curOption.curOption = num;
 										curOption.setValue(curOption.options[num]);
-									// trace(curOption.options[num]);
 
 									default:
 								}
@@ -617,13 +527,12 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		}
 
 		var bind:AttachedText = cast option.child;
-		var attach:AttachedText = new AttachedText(text, bind.offsetX, bind.offsetY, false, TEXT_SCALE);
+		var attach:AttachedText = new AttachedText(text, bind.offsetX);
 		attach.sprTracker = bind.sprTracker;
 		attach.copyAlpha = true;
 		attach.ID = bind.ID;
 		playstationCheck(attach);
-		attach.scaleX = Math.min(TEXT_SCALE, MAX_KEYBIND_WIDTH / attach.width);
-		attach.alignment = RIGHT;
+		attach.scaleX = Math.min(1, MAX_KEYBIND_WIDTH / attach.width);
 		attach.x = bind.x;
 		attach.y = bind.y;
 
@@ -631,7 +540,6 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		grpTexts.insert(grpTexts.members.indexOf(bind), attach);
 		grpTexts.remove(bind);
 		bind.destroy();
-		refreshRowStyle();
 	}
 
 	function playstationCheck(alpha:Alphabet)
@@ -687,8 +595,6 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		if (option.defaultLabel != null && val == def)
 			text = option.defaultLabel;
 		option.text = text.replace('%v', val).replace('%d', def);
-		if (grpTexts != null && selector != null)
-			refreshRowStyle();
 	}
 
 	function changeSelection(delta:Float, usePrecision:Bool = false)
@@ -705,14 +611,26 @@ class BaseOptionsMenu extends MusicBeatSubstate
 			curSelected = Math.round(curSelectedPartial);
 		}
 		descText.text = optionsArray[curSelected].description;
+		descText.screenCenter(Y);
+		descText.y += 270;
 
 		for (num => item in grpOptions.members)
 		{
 			item.targetY = num - curSelectedPartial;
+			item.alpha = 0.6;
+			if (num == curSelected)
+				item.alpha = 1;
+		}
+		for (text in grpTexts)
+		{
+			text.alpha = 0.6;
+			if (text.ID == curSelected)
+				text.alpha = 1;
 		}
 
-		descText.y = descBox.y + (descBox.height - descText.height) / 2;
-		refreshRowStyle();
+		descBox.setPosition(descText.x - 10, descText.y - 10);
+		descBox.setGraphicSize(Std.int(descText.width + 20), Std.int(descText.height + 25));
+		descBox.updateHitbox();
 
 		curOption = optionsArray[curSelected]; // shorter lol
 		configureSwipe();
