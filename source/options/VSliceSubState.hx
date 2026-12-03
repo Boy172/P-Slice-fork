@@ -42,7 +42,7 @@ class VSliceSubState extends BaseOptionsMenu {
 		addOption(option);
 
 		var option:Option = new Option('V-Slice strums',
-			'Uses the V-Slice receptor sprites and animations for the strums',
+			'Uses the V-Slice receptor animations for the strums',
 			'vsliceStrums',
 			BOOL);
 		addOption(option);
