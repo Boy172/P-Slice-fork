@@ -1848,31 +1848,40 @@ class PlayState extends MusicBeatState
 function placeArrowsStrum(strum:StrumNote, lane:Int, player:Int):Void
 {
 	final amp:Float = (FlxG.width / FlxG.height) / (FlxG.initialWidth / FlxG.initialHeight);
+	final initialOffset:Float = -0.275 * 104;
+	final halfBoxW:Float = 164.5 / 2;
+	final halfBoxH:Float = 161 / 2;
+	var centerX:Float;
+	var centerY:Float;
+	var factor:Float;
 
 	if (player == 1)
 	{
-		final factor:Float = (FlxG.initialHeight / FlxG.initialWidth) * 1.95;
-		final spacing:Float = 112 * (FlxG.initialHeight / FlxG.initialWidth) * 2.8 * factor;
+		factor = (FlxG.height / FlxG.width) * 1.95 * amp;
+		final spacingScale:Float = (FlxG.height / FlxG.width) * 2.8 * amp;
+		final step:Float = 112 * spacingScale * factor;
 		final pair:Float = 35 * amp;
-		final offsets:Array<Float> = [-2 * pair, spacing - 2 * pair, 2 * spacing + pair, 3 * spacing + pair];
+		final offsets:Array<Float> = [-2 * pair, step - 2 * pair, 2 * step + pair, 3 * step + pair];
+		final lineX:Float = (FlxG.width - 4 * step) / 2 + 48;
+		final lineY:Float = (FlxG.height - (24 + 161)) * 0.95 - 24 + (isPixelStage ? -10 : 10);
 
-		strum.scale.set(strum.scale.x * factor, strum.scale.y * factor);
-		strum.updateHitbox();
-		strum.playAnim('static', true);
-
-		strum.x = (FlxG.width - spacing * 4) / 2 + 48 + offsets[lane % 4];
-		strum.y = (FlxG.height - strum.height) * 0.95 - 24 + (isPixelStage ? -10 : 10);
+		centerX = lineX + offsets[lane % 4] + initialOffset + halfBoxW;
+		centerY = lineY + halfBoxH;
 	}
 	else
 	{
-		final mini:Float = 0.372 * amp;
-		strum.scale.set(strum.scale.x * mini, strum.scale.y * mini);
-		strum.updateHitbox();
-		strum.playAnim('static', true);
+		factor = 0.4 * amp;
+		final lineX:Float = 48 + mikolka.funkin.custom.mobile.MobileScaleMode.gameCutoutSize.x / 2.5 - 30;
 
-		strum.x = (FlxG.width - FlxG.initialWidth) / 2 + 18 + strum.width * 1.077 * lane;
-		strum.y = 7;
+		centerX = lineX + 112 * factor * lane + initialOffset + halfBoxW;
+		centerY = 24 * 0.3 + halfBoxH;
 	}
+
+	strum.scale.set(strum.scale.x * factor, strum.scale.y * factor);
+	strum.updateHitbox();
+	strum.playAnim('static', true);
+	strum.x = centerX - strum.width / 2;
+	strum.y = centerY - strum.height / 2;
 }
 
 override function openSubState(SubState:FlxSubState)
