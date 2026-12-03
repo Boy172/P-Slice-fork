@@ -158,11 +158,11 @@ class Hitbox extends MobileInputManager
 		if (strums != null)
 		{
 			var centers:Array<Float> = [for (strum in strums) strum.x + strum.width / 2];
-			edges.push(strums[0].x - strums[0].width * 0.35);
+			edges.push(centers[0] - 164.5 * 0.85);
 			for (i in 1...4)
 				edges.push((centers[i - 1] + centers[i]) / 2);
-			edges.push(strums[3].x + strums[3].width * 2.35);
-			top = Math.min(strums[0].y, strums[3].y) - 220;
+			edges.push(centers[3] + 164.5 * 1.85);
+			top = Math.min(strums[0].y + strums[0].height / 2, strums[3].y + strums[3].height / 2) - 80.5 - 220;
 		}
 		else
 		{
@@ -172,7 +172,7 @@ class Hitbox extends MobileInputManager
 		}
 
 		top = Math.max(0, top);
-		var zoneHeight:Float = FlxG.height - top + 120;
+		var zoneHeight:Float = 161 * 8;
 		for (i in 0...4)
 		{
 			var zone:TouchButton = arrowZones[i];
