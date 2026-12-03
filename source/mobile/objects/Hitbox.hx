@@ -1,5 +1,7 @@
 package mobile.objects;
 
+import objects.StrumNote;
+import states.PlayState;
 import openfl.display.BitmapData;
 import openfl.display.Shape;
 import flixel.util.FlxSignal.FlxTypedSignal;
@@ -31,6 +33,7 @@ class Hitbox extends MobileInputManager
 
 	var storedButtonsIDs:Map<String, Array<MobileInputID>> = new Map<String, Array<MobileInputID>>();
 	var hitboxType:HitboxType;
+	var arrowZones:Array<TouchButton> = null;
 
 	/**
 	 * Create the zone.
@@ -77,21 +80,16 @@ class Hitbox extends MobileInputManager
 				add(buttonExtra2 = createHint(Std.int(FlxG.width / 2), offsetFir, Std.int(FlxG.width / 2), Std.int(FlxG.height / 4), colorMap[5]));
 				add(buttonExtra = createHint(0, offsetFir, Std.int(FlxG.width / 2), Std.int(FlxG.height / 4), colorMap[4]));
 			case ARROWS:
-				final HINT_WIDTH:Float = 146;
-				final HINT_HEIGHT:Float = 149;
-				final NOTE_SPACING:Float = 80;
-				final ZONE_PAD_TOP:Float = 60;
-				final stride:Float = HINT_WIDTH + NOTE_SPACING;
-				final xPos:Float = Math.floor((FlxG.width - stride * 4) / 2);
-				final yPos:Float = Math.floor(FlxG.height - HINT_HEIGHT * 2 - 24);
-				final zoneY:Float = Math.max(0, yPos - ZONE_PAD_TOP);
-				final zoneHeight:Float = FlxG.height - zoneY;
-				final zoneX:Float = xPos - NOTE_SPACING / 2;
-
-				add(buttonLeft = createArrowHint(0, zoneX, zoneY, stride, zoneHeight, xPos, yPos, HINT_WIDTH));
-				add(buttonDown = createArrowHint(1, zoneX + stride, zoneY, stride, zoneHeight, xPos + stride, yPos, HINT_WIDTH));
-				add(buttonUp = createArrowHint(2, zoneX + stride * 2, zoneY, stride, zoneHeight, xPos + stride * 2, yPos, HINT_WIDTH));
-				add(buttonRight = createArrowHint(3, zoneX + stride * 3, zoneY, stride, zoneHeight, xPos + stride * 3, yPos, HINT_WIDTH));
+				arrowZones = [];
+				add(buttonLeft = createZone());
+				add(buttonDown = createZone());
+				add(buttonUp = createZone());
+				add(buttonRight = createZone());
+				arrowZones.push(buttonLeft);
+				arrowZones.push(buttonDown);
+				arrowZones.push(buttonUp);
+				arrowZones.push(buttonRight);
+				layoutZones();
 		}
 
 		for (button in Reflect.fields(this))
@@ -124,21 +122,65 @@ class Hitbox extends MobileInputManager
 		}
 	}
 
-	private function createArrowHint(lane:Int, zoneX:Float, zoneY:Float, zoneWidth:Float, zoneHeight:Float, arrowX:Float, arrowY:Float, arrowWidth:Float):TouchButton
+	private function createZone():TouchButton
 	{
-		var hint:ArrowHint = new ArrowHint(lane, zoneX, zoneY, zoneWidth, zoneHeight, arrowX, arrowY, arrowWidth, ClientPrefs.data.controlsAlpha,
-			hitboxType != NONE);
-		hint.onDown.callback = function()
+		var zone:TouchButton = new TouchButton(0, 0);
+		zone.statusAlphas = [];
+		zone.statusIndicatorType = NONE;
+		zone.makeGraphic(1, 1, FlxColor.TRANSPARENT);
+		zone.alpha = 0.00001;
+		zone.onDown.callback = () -> onButtonDown.dispatch(zone);
+		zone.onOut.callback = zone.onUp.callback = () -> onButtonUp.dispatch(zone);
+		zone.immovable = zone.multiTouch = true;
+		zone.solid = zone.moves = false;
+		#if FLX_DEBUG
+		zone.ignoreDrawDebug = true;
+		#end
+		return zone;
+	}
+
+	override function update(elapsed:Float)
+	{
+		if (arrowZones != null)
+			layoutZones();
+		super.update(elapsed);
+	}
+
+	function layoutZones():Void
+	{
+		var strums:Array<StrumNote> = null;
+		var game:PlayState = PlayState.instance;
+		if (game != null && game.playerStrums != null && game.playerStrums.length >= 4)
+			strums = [for (i in 0...4) game.playerStrums.members[i]];
+
+		var edges:Array<Float> = [];
+		var top:Float;
+		if (strums != null)
 		{
-			hint.press();
-			onButtonDown.dispatch(hint);
+			var centers:Array<Float> = [for (strum in strums) strum.x + strum.width / 2];
+			edges.push(strums[0].x - strums[0].width * 0.35);
+			for (i in 1...4)
+				edges.push((centers[i - 1] + centers[i]) / 2);
+			edges.push(strums[3].x + strums[3].width * 2.35);
+			top = Math.min(strums[0].y, strums[3].y) - 220;
 		}
-		hint.onOut.callback = hint.onUp.callback = function()
+		else
 		{
-			hint.release();
-			onButtonUp.dispatch(hint);
+			for (i in 0...5)
+				edges.push(FlxG.width / 4 * i);
+			top = FlxG.height * 0.4;
 		}
-		return hint;
+
+		top = Math.max(0, top);
+		var zoneHeight:Float = FlxG.height - top + 120;
+		for (i in 0...4)
+		{
+			var zone:TouchButton = arrowZones[i];
+			zone.x = edges[i];
+			zone.y = top;
+			zone.width = edges[i + 1] - edges[i];
+			zone.height = zoneHeight;
+		}
 	}
 
 	private function createHint(X:Float, Y:Float, Width:Float, Height:Float, Color:Int = 0xFFFFFF):TouchButton
