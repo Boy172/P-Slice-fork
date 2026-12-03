@@ -107,7 +107,7 @@ class FunkinBackButton extends FlxSprite
 	#if TOUCH_CONTROLS_ALLOWED
 	function syncStyle():Void
 	{
-		if (allowPadStyle && TouchPadHider.hidden && MobileData.actionModes.exists(padMode))
+		if (allowPadStyle && !TouchPadHider.hidden && ClientPrefs.data.controlsAlpha >= 0.1 && MobileData.actionModes.exists(padMode))
 		{
 			if (pad == null)
 				pad = new TouchPad('NONE', padMode);
