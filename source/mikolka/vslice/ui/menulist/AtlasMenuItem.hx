@@ -36,6 +36,18 @@ class AtlasMenuItem extends FlxSprite implements IMenuListItem
 			offset.set(width * 0.5, height * 0.5);
 	}
 
+	override public function overlapsPoint(point:FlxPoint, inScreenSpace:Bool = false, ?camera:FlxCamera):Bool
+	{
+		var baseX:Float = x;
+		var baseY:Float = y;
+		x -= offset.x;
+		y -= offset.y;
+		var result:Bool = super.overlapsPoint(point, inScreenSpace, camera);
+		x = baseX;
+		y = baseY;
+		return result;
+	}
+
 	function get_selected():Bool
 	{
 		return isSelected;
