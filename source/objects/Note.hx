@@ -513,8 +513,26 @@ class Note extends FlxSprite
 		_lastValidChecked = '';
 	}
 
+	public static inline var ARROWS_NOTE_SCALE:Float = 0.984375;
+	var arrowsBaseX:Float = -1;
+	var arrowsBaseY:Float = -1;
+
 	public function followStrumNote(myStrum:StrumNote, fakeCrochet:Float, songSpeed:Float = 1)
 	{
+		final arrows:Bool = PlayState.arrowsLayout;
+		if (arrows && copyScale)
+		{
+			if (arrowsBaseX < 0)
+			{
+				arrowsBaseX = scale.x;
+				arrowsBaseY = scale.y;
+			}
+			if (!isSustainNote)
+			{
+				scale.set(arrowsBaseX * ARROWS_NOTE_SCALE, arrowsBaseY * ARROWS_NOTE_SCALE);
+				updateHitbox();
+			}
+		}
 		var strumX:Float = myStrum.x;
 		var strumY:Float = myStrum.y;
 		var strumAngle:Float = myStrum.angle;
@@ -533,21 +551,29 @@ class Note extends FlxSprite
 			alpha = strumAlpha * multAlpha;
 
 		if(copyX)
-			x = strumX + offsetX + Math.cos(angleDir) * distance;
+		{
+			if(arrows)
+				x = strumX + (myStrum.width - width) / 2 + (isSustainNote ? 0 : offsetX) + Math.cos(angleDir) * distance;
+			else
+				x = strumX + offsetX + Math.cos(angleDir) * distance;
+		}
 
 		if(copyY)
 		{
-			y = strumY + offsetY + correctionOffset + Math.sin(angleDir) * distance;
+			if(arrows && !isSustainNote)
+				y = strumY + (myStrum.height - height) / 2 + offsetY + correctionOffset + Math.sin(angleDir) * distance;
+			else
+				y = strumY + offsetY + correctionOffset + Math.sin(angleDir) * distance;
 			if(myStrum.downScroll && isSustainNote)
 			{
 				if(PlayState.isPixelStage)
 				{
 					y -= PlayState.daPixelZoom * 9.5;
 				}
-				y -= (frameHeight * scale.y) - (Note.swagWidth / 2);
+				y -= (frameHeight * scale.y) - (arrows ? myStrum.height / 2 : Note.swagWidth / 2);
 			}
 		}
-		if(copyScale){
+		if(copyScale && !arrows){
 			scale.x = strumScale.x;
 			if(!isSustainNote) scale.y = strumScale.y;
 			updateHitbox();
@@ -556,7 +582,7 @@ class Note extends FlxSprite
 
 	public function clipToStrumNote(myStrum:StrumNote)
 	{
-		var center:Float = myStrum.y + offsetY + Note.swagWidth / 2;
+		var center:Float = myStrum.y + offsetY + (PlayState.arrowsLayout ? myStrum.height / 2 : Note.swagWidth / 2);
 		if((mustPress || !ignoreNote) && (wasGoodHit || (prevNote.wasGoodHit && !canBeHit)))
 		{
 			var swagRect:FlxRect = clipRect;
