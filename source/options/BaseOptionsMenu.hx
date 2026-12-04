@@ -13,6 +13,10 @@ import backend.InputFormatter;
 import mobile.options.MobileOptionsSubState;
 import mikolka.vslice.components.FunkinBackButton;
 import mikolka.vslice.components.SwipeValueInput;
+import mikolka.vslice.components.VSliceBoldText;
+import mikolka.vslice.components.PreferenceCheckbox;
+import mikolka.funkin.AtlasText;
+import flixel.FlxObject;
 
 class BaseOptionsMenu extends MusicBeatSubstate
 {
@@ -21,9 +25,16 @@ class BaseOptionsMenu extends MusicBeatSubstate
 	private var curSelectedPartial:Float = 0;
 	private var optionsArray:Array<Option>;
 
-	private var grpOptions:FlxTypedGroup<Alphabet>;
-	private var checkboxGroup:FlxTypedGroup<CheckboxThingie>;
-	private var grpTexts:FlxTypedGroup<AttachedText>;
+	private var grpOptions:FlxTypedGroup<VSliceBoldText>;
+	private var checkboxGroup:FlxTypedGroup<PreferenceCheckbox>;
+	private var grpTexts:FlxTypedGroup<FlxSprite>;
+
+	var menuCam:FlxCamera;
+	var hudCam:FlxCamera;
+	var camFollow:FlxObject;
+	#if TOUCH_CONTROLS_ALLOWED
+	var tapZone:TouchZone;
+	#end
 
 	private var descBox:FlxSprite;
 	private var descText:FlxText;
@@ -57,63 +68,64 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		for (customOption in CustomSettings.optionsFor(Type.getClassName(Type.getClass(this))))
 			addOption(customOption);
 
-		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
-		bg.color = 0xFFea71fd;
-		bg.setGraphicSize(Std.int(bg.width * 1.175));
-		bg.screenCenter();
-		bg.antialiasing = ClientPrefs.data.antialiasing;
+		menuCam = new FlxCamera();
+		menuCam.bgColor.alpha = 0;
+		FlxG.cameras.add(menuCam, false);
+
+		hudCam = new FlxCamera();
+		hudCam.bgColor.alpha = 0;
+		FlxG.cameras.add(hudCam, false);
+
+		bg = OptionsState.createBackground();
 		add(bg);
 
-		grpOptions = new FlxTypedGroup<Alphabet>();
+		grpOptions = new FlxTypedGroup<VSliceBoldText>();
+		grpOptions.cameras = [menuCam];
 		add(grpOptions);
 
-		grpTexts = new FlxTypedGroup<AttachedText>();
+		grpTexts = new FlxTypedGroup<FlxSprite>();
+		grpTexts.cameras = [menuCam];
 		add(grpTexts);
 
-		checkboxGroup = new FlxTypedGroup<CheckboxThingie>();
+		checkboxGroup = new FlxTypedGroup<PreferenceCheckbox>();
+		checkboxGroup.cameras = [menuCam];
 		add(checkboxGroup);
 
 		descBox = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
 		descBox.alpha = 0.6;
+		descBox.cameras = [hudCam];
 		add(descBox);
 
-		var titleText:Alphabet = new Alphabet(75, 45, title, true);
-		titleText.setScale(0.6);
-		titleText.alpha = 0.4;
-		add(titleText);
-
-		var txtWidthOffset:Float = Math.max(MobileScaleMode.gameCutoutSize.x / 2,50);
-
-		descText = new FlxText(txtWidthOffset, 600, FlxG.width-(txtWidthOffset*2), "", 32);
+		descText = new FlxText(0, 0, 1180, "", 32);
 		descText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		descText.scrollFactor.set();
-		descText.borderSize = 2.4;
+		descText.borderSize = 3;
+		descText.cameras = [hudCam];
 		add(descText);
 
-		var cutoutSize = MobileScaleMode.gameCutoutSize.x / 2;
+		var notch:Float = MobileScaleMode.gameNotchSize.x;
 		for (i in 0...optionsArray.length)
 		{
-			var optionText:Alphabet = new Alphabet(cutoutSize+220, 260, optionsArray[i].name, false);
-			optionText.isMenuItem = true;
-			/*optionText.forceX = 300;
-				optionText.yMult = 90; */
-			optionText.targetY = i;
+			var optionText:VSliceBoldText = new VSliceBoldText(notch + 120, 120 * i + 30, optionsArray[i].name);
 			grpOptions.add(optionText);
 
 			if (optionsArray[i].type == BOOL)
 			{
-				var checkbox:CheckboxThingie = new CheckboxThingie(optionText.x - 105, optionText.y, Std.string(optionsArray[i].getValue()) == 'true');
-				checkbox.sprTracker = optionText;
+				var checkbox:PreferenceCheckbox = new PreferenceCheckbox(notch, 120 * i, Std.string(optionsArray[i].getValue()) == 'true');
 				checkbox.ID = i;
 				checkboxGroup.add(checkbox);
 			}
 			else
 			{
-				optionText.x -= 80;
-				optionText.startPosition.x -= 80;
-				var valueText:AttachedText = new AttachedText('' + optionsArray[i].getValue(), optionText.width + 60);
-				valueText.sprTracker = optionText;
-				valueText.copyAlpha = true;
+				var valueText:FlxSprite;
+				if (optionsArray[i].type == KEYBIND)
+				{
+					var bindText:AttachedText = new AttachedText('' + optionsArray[i].getValue(), 0);
+					valueText = bindText;
+				}
+				else
+					valueText = new AtlasText(notch + 15, 120 * i + 30, '' + optionsArray[i].getValue(), AtlasFont.DEFAULT);
+
 				valueText.ID = i;
 				grpTexts.add(valueText);
 				optionsArray[i].child = valueText;
@@ -121,15 +133,22 @@ class BaseOptionsMenu extends MusicBeatSubstate
 			updateTextFrom(optionsArray[i]);
 		}
 
+		camFollow = new FlxObject(FlxG.width / 2, 0, 140, 70);
+		menuCam.follow(camFollow, null, 0.085);
+		menuCam.deadzone.set(0, 160, menuCam.width, menuCam.height - 320);
+		menuCam.minScrollY = 0;
+
 		changeSelection(0, true);
 		reloadCheckboxes();
+		layoutRows();
+		menuCam.snapToTarget();
 
 		#if TOUCH_CONTROLS_ALLOWED
 		addTouchPad('LEFT_FULL', 'A_B_C');
 
-		var button = new TouchZone(85, 300, 1070, 100, FlxColor.PURPLE);
+		tapZone = new TouchZone(85, 300, 1070, 100, FlxColor.PURPLE);
 
-		var scroll = new ScrollableObject(-0.008, 100, 0, FlxG.width - 200, FlxG.height, button);
+		var scroll = new ScrollableObject(-0.008, 100, 0, FlxG.width - 200, FlxG.height, tapZone);
 		scroll.onPartialScroll.add(delta ->
 		{
 			if (!swipe.horizontal)
@@ -142,12 +161,52 @@ class BaseOptionsMenu extends MusicBeatSubstate
 				onAcceptPress();
 		});
 		add(scroll);
-		add(button);
+		add(tapZone);
 
 		setBackTouchButton(false);
 		backButton = new FunkinBackButton(FlxG.width - 230, FlxG.height - 200, () -> closeMenu(false), 1.0);
+		backButton.cameras = [hudCam];
 		add(backButton);
 		#end
+	}
+
+	function layoutRows():Void
+	{
+		var notch:Float = MobileScaleMode.gameNotchSize.x;
+		for (i in 0...optionsArray.length)
+		{
+			var name:VSliceBoldText = grpOptions.members[i];
+			var offset:Float = (i == curSelected) ? 150 : 120;
+			var child:FlxSprite = cast optionsArray[i].child;
+			if (optionsArray[i].type != BOOL && child != null)
+			{
+				offset += child.width - 75;
+				child.x = notch + 15;
+				child.y = name.y;
+			}
+			name.x = notch + offset;
+		}
+
+		if (grpOptions.members[curSelected] != null)
+			camFollow.y = grpOptions.members[curSelected].y;
+
+		#if TOUCH_CONTROLS_ALLOWED
+		var selected:VSliceBoldText = grpOptions.members[curSelected];
+		if (tapZone != null && selected != null)
+		{
+			tapZone.x = (FlxG.width - tapZone.width) / 2;
+			tapZone.y = selected.y - menuCam.scroll.y + (selected.height - tapZone.height) / 2;
+		}
+		#end
+	}
+
+	override function destroy()
+	{
+		if (menuCam != null)
+			FlxG.cameras.remove(menuCam);
+		if (hudCam != null)
+			FlxG.cameras.remove(hudCam);
+		super.destroy();
 	}
 
 	function setBackTouchButton(show:Bool)
@@ -206,6 +265,7 @@ class BaseOptionsMenu extends MusicBeatSubstate
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
+		layoutRows();
 
 		swipe.enabled = !bindingKey && !closing;
 		swipe.update(elapsed);
@@ -373,11 +433,13 @@ class BaseOptionsMenu extends MusicBeatSubstate
 				bindingBlack.scale.set(FlxG.width, FlxG.height);
 				bindingBlack.updateHitbox();
 				bindingBlack.alpha = 0;
+				bindingBlack.cameras = [hudCam];
 				FlxTween.tween(bindingBlack, {alpha: 0.6}, 0.35, {ease: FlxEase.linear});
 				add(bindingBlack);
 
 				bindingText = new Alphabet(FlxG.width / 2, 160, Language.getPhrase('controls_rebinding', 'Rebinding {1}', [curOption.name]), false);
 				bindingText.alignment = CENTERED;
+				bindingText.cameras = [hudCam];
 				add(bindingText);
 
 				final escape:String = (controls.mobileC) ? "B" : "ESC";
@@ -386,6 +448,7 @@ class BaseOptionsMenu extends MusicBeatSubstate
 				bindingText2 = new Alphabet(FlxG.width / 2, 340,
 					Language.getPhrase('controls_rebinding2', 'Hold {1} to Cancel\nHold {2} to Delete', [escape, backspace]), true);
 				bindingText2.alignment = CENTERED;
+				bindingText2.cameras = [hudCam];
 				add(bindingText2);
 
 				bindingKey = true;
@@ -611,22 +674,11 @@ class BaseOptionsMenu extends MusicBeatSubstate
 			curSelected = Math.round(curSelectedPartial);
 		}
 		descText.text = optionsArray[curSelected].description;
-		descText.screenCenter(Y);
+		descText.screenCenter();
 		descText.y += 270;
 
 		for (num => item in grpOptions.members)
-		{
-			item.targetY = num - curSelectedPartial;
-			item.alpha = 0.6;
-			if (num == curSelected)
-				item.alpha = 1;
-		}
-		for (text in grpTexts)
-		{
-			text.alpha = 0.6;
-			if (text.ID == curSelected)
-				text.alpha = 1;
-		}
+			item.alpha = num == curSelected ? 1 : 0.6;
 
 		descBox.setPosition(descText.x - 10, descText.y - 10);
 		descBox.setGraphicSize(Std.int(descText.width + 20), Std.int(descText.height + 25));
@@ -638,5 +690,5 @@ class BaseOptionsMenu extends MusicBeatSubstate
 
 	function reloadCheckboxes()
 		for (checkbox in checkboxGroup)
-			checkbox.daValue = Std.string(optionsArray[checkbox.ID].getValue()) == 'true'; // Do not take off the Std.string() from this, it will break a thing in Mod Settings Menu
+			checkbox.currentValue = Std.string(optionsArray[checkbox.ID].getValue()) == 'true';
 }
