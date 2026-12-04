@@ -1,6 +1,7 @@
 package mikolka.vslice.ui.title;
 
 import mikolka.funkin.custom.mobile.MobileScaleMode;
+import mikolka.vslice.scripting.StateScripts;
 import mikolka.compatibility.VsliceOptions;
 import flixel.input.keyboard.FlxKey;
 import flixel.graphics.frames.FlxAtlasFrames;
@@ -53,12 +54,30 @@ class TitleState extends MusicBeatState
 	var easterEggKeysBuffer:String = '';
 	#end
 
+	public var scripts:StateScripts;
+
+	var replaced:Bool = false;
+
 	override public function create():Void
 	{
 		CacheSystem.clearStoredMemory();
+		scripts = new StateScripts(this, 'TitleState');
+		replaced = scripts.create();
 		super.create();
 		CacheSystem.clearUnusedMemory();
-		startIntro();
+		if (!replaced)
+			startIntro();
+		scripts.call('onCreatePost');
+	}
+
+	override function destroy():Void
+	{
+		if (scripts != null)
+		{
+			scripts.call('onDestroy');
+			scripts.destroy();
+		}
+		super.destroy();
 	}
 
 	var logoBl:FlxSprite;
@@ -265,6 +284,16 @@ class TitleState extends MusicBeatState
 
 	override function update(elapsed:Float)
 	{
+		scripts.call('onUpdate', [elapsed]);
+		if (replaced)
+			super.update(elapsed);
+		else
+			updateTitle(elapsed);
+		scripts.call('onUpdatePost', [elapsed]);
+	}
+
+	function updateTitle(elapsed:Float)
+	{
 		#if debug
 		if (controls.FAVORITE)
 			moveToAttract();
@@ -436,6 +465,7 @@ class TitleState extends MusicBeatState
 	override function beatHit()
 	{
 		super.beatHit();
+		scripts.call('onBeatHit', [curBeat]);
 
 		if (logoBl != null)
 			logoBl.animation.play('bump', true);
