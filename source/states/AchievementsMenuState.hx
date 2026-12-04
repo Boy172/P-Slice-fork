@@ -5,6 +5,7 @@ import flixel.util.FlxSort;
 import objects.Bar;
 import mikolka.vslice.components.FunkinBackButton;
 import mikolka.vslice.components.ListTouch;
+import mikolka.vslice.scripting.StateScripts;
 
 #if ACHIEVEMENTS_ALLOWED
 class AchievementsMenuState extends MusicBeatState
@@ -22,6 +23,9 @@ class AchievementsMenuState extends MusicBeatState
 
 	var MAX_PER_ROW:Int = 4;
 
+	public var scripts:StateScripts;
+	var replaced:Bool = false;
+
 	#if TOUCH_CONTROLS_ALLOWED
 	var listTouch:ListTouch;
 	var backButton:FunkinBackButton;
@@ -38,6 +42,15 @@ class AchievementsMenuState extends MusicBeatState
 		#if DISCORD_ALLOWED
 		DiscordClient.changePresence("Achievements Menu", null);
 		#end
+
+		scripts = new StateScripts(this, 'AchievementsMenuState');
+		if (scripts.create())
+		{
+			replaced = true;
+			super.create();
+			scripts.call('onCreatePost');
+			return;
+		}
 
 		// prepare achievement list
 		for (achievement => data in Achievements.achievements)
@@ -147,6 +160,17 @@ class AchievementsMenuState extends MusicBeatState
 		
 		FlxG.camera.follow(camFollow, null, 0.15);
 		FlxG.camera.scroll.y = -FlxG.height;
+		scripts.call('onCreatePost');
+	}
+
+	override function destroy()
+	{
+		if (scripts != null)
+		{
+			scripts.call('onDestroy');
+			scripts.destroy();
+		}
+		super.destroy();
 	}
 
 	#if TOUCH_CONTROLS_ALLOWED
@@ -172,6 +196,7 @@ class AchievementsMenuState extends MusicBeatState
 	function goBack()
 	{
 		if (goingBack) return;
+		if (scripts.call('onBack')) return;
 		FlxG.sound.play(Paths.sound('cancelMenu'));
 		MusicBeatState.switchState(new MainMenuState());
 		goingBack = true;
@@ -197,6 +222,14 @@ class AchievementsMenuState extends MusicBeatState
 
 	var goingBack:Bool = false;
 	override function update(elapsed:Float) {
+		scripts.call('onUpdate', [elapsed]);
+		if (replaced)
+		{
+			super.update(elapsed);
+			scripts.call('onUpdatePost', [elapsed]);
+			return;
+		}
+
 		if(!goingBack && options.length > 1)
 		{
 			#if TOUCH_CONTROLS_ALLOWED
@@ -274,6 +307,7 @@ class AchievementsMenuState extends MusicBeatState
 
 		if (controls.BACK) goBack();
 		super.update(elapsed);
+		scripts.call('onUpdatePost', [elapsed]);
 	}
 
 	public var barTween:FlxTween = null;
@@ -312,6 +346,7 @@ class AchievementsMenuState extends MusicBeatState
 			spr.alpha = 0.6;
 			if(spr.ID == curSelected) spr.alpha = 1;
 		});
+		scripts.call('onChangeSelection', [curSelected]);
 	}
 }
 
