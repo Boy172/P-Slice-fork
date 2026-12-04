@@ -325,10 +325,10 @@ class StickerSubState extends MusicBeatSubstate
              */
              if(subState != null){
               subStateClosed.addOnce(s -> {
-                FlxG.switchState(targetState(this));
+                FlxG.switchState(mikolka.vslice.scripting.StateRegistry.resolve(targetState(this)));
               });
              }
-             else FlxG.switchState(targetState(this));
+             else FlxG.switchState(mikolka.vslice.scripting.StateRegistry.resolve(targetState(this)));
           }
         });
       });
