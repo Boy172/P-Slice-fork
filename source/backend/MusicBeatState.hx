@@ -226,6 +226,8 @@ class MusicBeatState extends FlxState
 			return;
 		}
 
+		nextState = mikolka.vslice.scripting.StateRegistry.resolve(nextState);
+
 		if(FlxTransitionableState.skipNextTransIn) FlxG.switchState(nextState);
 		else startTransition(nextState);
 		FlxTransitionableState.skipNextTransIn = false;
