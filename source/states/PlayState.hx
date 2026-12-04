@@ -3254,7 +3254,7 @@ function zoomIntoResultsScreen(isNewHighscore:Bool, scoreData:SaveScoreData, pre
 			camOther.fade(FlxColor.BLACK, 0.6, false, () ->
 			{
 				FlxTransitionableState.skipNextTransOut = true;
-				FlxG.switchState(() -> FreeplayState.build({
+				FlxG.switchState(() -> mikolka.vslice.scripting.StateRegistry.resolve(FreeplayState.build({
 					{
 						fromResults: {
 							oldRank: prevScoreRank,
@@ -3264,7 +3264,7 @@ function zoomIntoResultsScreen(isNewHighscore:Bool, scoreData:SaveScoreData, pre
 							playRankAnim: !botplay
 						}
 					}
-				}));
+				})));
 			});
 		}
 		else if (!isStoryMode)
