@@ -3685,9 +3685,12 @@ private function keyPressed(key:Int)
 	Conductor.songPosition = lastTime;
 
 	var spr:StrumNote = playerStrums.members[key];
-	if (strumsBlocked[key] != true && spr != null && spr.animation.curAnim.name != 'confirm')
+	if (strumsBlocked[key] != true && spr != null && !spr.animation.curAnim.name.startsWith('confirm'))
 	{
-		spr.playAnim('pressed');
+		if (spr.vslice)
+			spr.vPlayPress();
+		else
+			spr.playAnim('pressed');
 		spr.resetAnim = 0;
 	}
 	callOnScripts('onKeyPress', [key]);
@@ -3723,7 +3726,10 @@ private function keyReleased(key:Int)
 	var spr:StrumNote = playerStrums.members[key];
 	if (spr != null)
 	{
-		spr.playAnim('static');
+		if (spr.vslice)
+			spr.vPlayStatic();
+		else
+			spr.playAnim('static');
 		spr.resetAnim = 0;
 	}
 	callOnScripts('onKeyRelease', [key]);
@@ -4011,7 +4017,7 @@ function opponentNoteHit(note:Note):Void
 
 	if (opponentVocals.length <= 0)
 		vocals.volume = 1;
-	strumPlayAnim(true, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
+	strumPlayAnim(true, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate, note.isSustainNote);
 	note.hitByOpponent = true;
 
 	stagesFunc(function(stage:BaseStage) stage.opponentNoteHit(note));
@@ -4099,10 +4105,15 @@ public function goodNoteHit(note:Note):Void
 		{
 			var spr = playerStrums.members[note.noteData];
 			if (spr != null)
-				spr.playAnim('confirm', true);
+			{
+				if (spr.vslice)
+					spr.vNoteHit(note.isSustainNote, Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
+				else
+					spr.playAnim('confirm', true);
+			}
 		}
 		else
-			strumPlayAnim(false, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
+			strumPlayAnim(false, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate, note.isSustainNote);
 		vocals.volume = 1;
 
 		if (!note.isSustainNote)
@@ -4572,7 +4583,7 @@ public function setOnHScript(variable:String, arg:Dynamic, exclusions:Array<Stri
 	#end
 }
 
-function strumPlayAnim(isDad:Bool, id:Int, time:Float)
+function strumPlayAnim(isDad:Bool, id:Int, time:Float, ?sustain:Bool = false)
 {
 	var spr:StrumNote = null;
 	if (isDad)
@@ -4586,8 +4597,13 @@ function strumPlayAnim(isDad:Bool, id:Int, time:Float)
 
 	if (spr != null)
 	{
-		spr.playAnim('confirm', true);
-		spr.resetAnim = time;
+		if (spr.vslice)
+			spr.vNoteHit(sustain, time);
+		else
+		{
+			spr.playAnim('confirm', true);
+			spr.resetAnim = time;
+		}
 	}
 }
 
