@@ -784,12 +784,12 @@ class CharSelectSubState extends MusicBeatSubState
 			{
 				if (!FlxG.random.bool(0.01))
 					FlxTransitionableState.skipNextTransOut = true; // ? a fix
-				FlxG.switchState(FreeplayState.build(null));
-				FlxG.switchState(FreeplayState.build({
+				FlxG.switchState(mikolka.vslice.scripting.StateRegistry.resolve(FreeplayState.build(null)));
+				FlxG.switchState(mikolka.vslice.scripting.StateRegistry.resolve(FreeplayState.build({
 					{
 						fromCharSelect: true
 					}
-				}));
+				})));
 			}
 		});
 		#if TOUCH_CONTROLS_ALLOWED
