@@ -19,6 +19,9 @@ class PreferenceCheckbox extends FlxSprite
 		updateHitbox();
 
 		currentValue = defaultValue;
+		if (defaultValue && animation.curAnim != null)
+			animation.curAnim.finish();
+		offset.set(defaultValue ? 17 : 0, defaultValue ? 70 : 0);
 	}
 
 	override function update(elapsed:Float):Void
@@ -39,6 +42,9 @@ class PreferenceCheckbox extends FlxSprite
 
 	function set_currentValue(value:Bool):Bool
 	{
+		if (animation.curAnim != null && currentValue == value)
+			return value;
+
 		if (value)
 			animation.play('checked', true);
 		else
