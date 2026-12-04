@@ -137,7 +137,7 @@ class Option
 		if(child != null)
 		{
 			_text = newValue;
-			child.text = Language.getPhrase('setting_$_translationKey-${getValue()}', _text);
+			Reflect.setProperty(child, 'text', Language.getPhrase('setting_$_translationKey-${getValue()}', _text));
 			return _text;
 		}
 		return null;
