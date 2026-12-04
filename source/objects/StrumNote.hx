@@ -10,9 +10,11 @@ class StrumNote extends FlxSprite
 	public var rgbShader:RGBShaderReference;
 	public var resetAnim:Float = 0;
 	public var vslice:Bool = false;
+	var vsliceFrames:Bool = false;
 	public var isHeld:Void->Bool = null;
 	var confirmTimer:Float = 0;
 	static inline var CONFIRM_HOLD_TIME:Float = 0.15;
+	public static inline var VSLICE_TEXTURE:String = 'noteStrumline';
 	private var noteData:Int = 0;
 	public var direction:Float = 90;
 	public var downScroll:Bool = false;
@@ -110,7 +112,9 @@ class StrumNote extends FlxSprite
 		}
 		else
 		{
-			frames = Paths.getSparrowAtlas(texture);
+			vsliceFrames = vslice && Paths.fileExists('images/' + VSLICE_TEXTURE + '.png', IMAGE);
+			frames = vsliceFrames ? Paths.getMultiAtlas([texture, VSLICE_TEXTURE]) : Paths.getSparrowAtlas(texture);
+			var vsliceDir:String = ['Left', 'Down', 'Up', 'Right'][Std.int(Math.abs(noteData) % 4)];
 			animation.addByPrefix('green', 'arrowUP');
 			animation.addByPrefix('blue', 'arrowDOWN');
 			animation.addByPrefix('purple', 'arrowLEFT');
@@ -123,20 +127,20 @@ class StrumNote extends FlxSprite
 			{
 				case 0:
 					animation.addByPrefix('static', 'arrowLEFT');
-					animation.addByPrefix('pressed', 'left press', 24, false);
-					animation.addByPrefix('confirm', 'left confirm', 24, false);
+					animation.addByPrefix('pressed', vsliceFrames ? 'press' + vsliceDir + '0' : 'left press', 24, false);
+					animation.addByPrefix('confirm', vsliceFrames ? 'confirm' + vsliceDir + '0' : 'left confirm', 24, false);
 				case 1:
 					animation.addByPrefix('static', 'arrowDOWN');
-					animation.addByPrefix('pressed', 'down press', 24, false);
-					animation.addByPrefix('confirm', 'down confirm', 24, false);
+					animation.addByPrefix('pressed', vsliceFrames ? 'press' + vsliceDir + '0' : 'down press', 24, false);
+					animation.addByPrefix('confirm', vsliceFrames ? 'confirm' + vsliceDir + '0' : 'down confirm', 24, false);
 				case 2:
 					animation.addByPrefix('static', 'arrowUP');
-					animation.addByPrefix('pressed', 'up press', 24, false);
-					animation.addByPrefix('confirm', 'up confirm', 24, false);
+					animation.addByPrefix('pressed', vsliceFrames ? 'press' + vsliceDir + '0' : 'up press', 24, false);
+					animation.addByPrefix('confirm', vsliceFrames ? 'confirm' + vsliceDir + '0' : 'up confirm', 24, false);
 				case 3:
 					animation.addByPrefix('static', 'arrowRIGHT');
-					animation.addByPrefix('pressed', 'right press', 24, false);
-					animation.addByPrefix('confirm', 'right confirm', 24, false);
+					animation.addByPrefix('pressed', vsliceFrames ? 'press' + vsliceDir + '0' : 'right press', 24, false);
+					animation.addByPrefix('confirm', vsliceFrames ? 'confirm' + vsliceDir + '0' : 'right confirm', 24, false);
 			}
 		}
 		updateHitbox();
@@ -188,6 +192,6 @@ class StrumNote extends FlxSprite
 			centerOffsets();
 			centerOrigin();
 		}
-		if(useRGBShader) rgbShader.enabled = (animation.curAnim != null && animation.curAnim.name != 'static');
+		if(useRGBShader) rgbShader.enabled = (animation.curAnim != null && animation.curAnim.name != 'static' && !vsliceFrames);
 	}
 }
