@@ -175,6 +175,9 @@ class StateScripts
 			script.set('BlendMode', Iris.proxyImports.get('openfl.display.BlendMode'));
 			script.set('Json', haxe.Json);
 			script.set('ScriptedState', mikolka.vslice.scripting.ScriptedState);
+			script.set('StateRegistry', mikolka.vslice.scripting.StateRegistry);
+			script.set('openState', function(name:String, ?transition:Bool = true) mikolka.vslice.scripting.StateRegistry.open(name, transition));
+			script.set('openOriginalState', function(name:String, ?transition:Bool = true) mikolka.vslice.scripting.StateRegistry.openOriginal(name, transition));
 			script.set('FreeplayState', mikolka.vslice.freeplay.FreeplayState);
 			script.execute();
 			scripts.push(script);
