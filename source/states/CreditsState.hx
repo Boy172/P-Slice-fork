@@ -4,6 +4,7 @@ import mikolka.funkin.custom.mobile.MobileScaleMode;
 import objects.AttachedSprite;
 import mikolka.vslice.components.FunkinBackButton;
 import mikolka.vslice.components.ListTouch;
+import mikolka.vslice.scripting.StateScripts;
 
 class CreditsState extends MusicBeatState
 {
@@ -20,6 +21,9 @@ class CreditsState extends MusicBeatState
 
 	var offsetThing:Float = -75;
 
+	public var scripts:StateScripts;
+	var replaced:Bool = false;
+
 	#if TOUCH_CONTROLS_ALLOWED
 	var listTouch:ListTouch;
 	var backButton:FunkinBackButton;
@@ -33,6 +37,16 @@ class CreditsState extends MusicBeatState
 		#end
 
 		persistentUpdate = true;
+
+		scripts = new StateScripts(this, 'CreditsState');
+		if (scripts.create())
+		{
+			replaced = true;
+			super.create();
+			scripts.call('onCreatePost');
+			return;
+		}
+
 		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.setGraphicSize(Std.int(bg.width * 1.175));
@@ -156,12 +170,21 @@ class CreditsState extends MusicBeatState
 		listTouch.ignore.push(backButton);
 		#end
 		super.create();
+		scripts.call('onCreatePost');
 	}
 
 	var quitting:Bool = false;
 	var holdTime:Float = 0;
 	override function update(elapsed:Float)
 	{
+		scripts.call('onUpdate', [elapsed]);
+		if (replaced)
+		{
+			super.update(elapsed);
+			scripts.call('onUpdatePost', [elapsed]);
+			return;
+		}
+
 		if (FlxG.sound.music.volume < 0.7)
 		{
 			FlxG.sound.music.volume += 0.5 * FlxG.elapsed;
@@ -227,10 +250,22 @@ class CreditsState extends MusicBeatState
 			}
 		}
 		super.update(elapsed);
+		scripts.call('onUpdatePost', [elapsed]);
+	}
+
+	override function destroy()
+	{
+		if (scripts != null)
+		{
+			scripts.call('onDestroy');
+			scripts.destroy();
+		}
+		super.destroy();
 	}
 
 	function openLink()
 	{
+		if (scripts.call('onOpenLink', [creditsStuff[curSelected]])) return;
 		if(creditsStuff[curSelected][3] == null || creditsStuff[curSelected][3].length > 4)
 			CoolUtil.browserLoad(creditsStuff[curSelected][3]);
 	}
@@ -238,6 +273,7 @@ class CreditsState extends MusicBeatState
 	function goBack()
 	{
 		if (quitting) return;
+		if (scripts.call('onBack')) return;
 		FlxG.sound.play(Paths.sound('cancelMenu'));
 		MusicBeatState.switchState(new MainMenuState());
 		quitting = true;
