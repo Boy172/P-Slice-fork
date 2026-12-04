@@ -4,6 +4,7 @@ import mikolka.vslice.components.FunkinBackButton;
 import mobile.objects.TouchZone;
 import mobile.objects.ScrollableObject;
 import mikolka.vslice.components.TouchPadHider;
+import mikolka.vslice.scripting.StateScripts;
 import mikolka.vslice.components.crash.UserErrorSubstate;
 import mikolka.vslice.ui.menulist.MenuTypedList;
 import mikolka.vslice.ui.menulist.TextMenuItem;
@@ -33,6 +34,8 @@ class OptionsState extends MusicBeatState
 	public static var menuBG:FlxSprite;
 	public static var onPlayState:Bool = false;
 	var exiting:Bool = false;
+	public var scripts:StateScripts;
+	var replaced:Bool = false;
 	var customSections:Map<String, String> = new Map<String, String>();
 	private var mainCam:FlxCamera;
 	public static var funnyCam:FlxCamera;
@@ -72,9 +75,20 @@ class OptionsState extends MusicBeatState
 		return Language.getPhrase('options_$option', option);
 	}
 
-	function openSelectedSubstate(label:String)
+	function setMenuVisible(value:Bool):Void
 	{
-		rememberedSelectedIndex = items.selectedIndex;
+		if (!replaced && funnyCam != null)
+			funnyCam.visible = value;
+		persistentUpdate = value;
+	}
+
+	public function openSelectedSubstate(label:String)
+	{
+		if (scripts != null && scripts.call('onSelectOption', [label]))
+			return;
+
+		if (items != null)
+			rememberedSelectedIndex = items.selectedIndex;
 
 		if (label == 'Editors')
 		{
@@ -103,7 +117,7 @@ class OptionsState extends MusicBeatState
 		#end
 
 		if (label != "Adjust Delay and Combo")
-			funnyCam.visible = persistentUpdate = false;
+			setMenuVisible(false);
 
 		switch (label)
 		{
@@ -112,7 +126,7 @@ class OptionsState extends MusicBeatState
 			case 'Controls':
 				if (controls.mobileC)
 				{
-					funnyCam.visible = persistentUpdate = true;
+					setMenuVisible(true);
 					UserErrorSubstate.makeMessage("Unsupported controls",
 					"You don't need to go there on mobile!\n\nIf you wish to go there anyway\nSet 'Mobile Controls Opacity' to 0%");
 				}
@@ -142,7 +156,7 @@ class OptionsState extends MusicBeatState
 				if (customSections.exists(label))
 					openSubState(new options.CustomSettingsSubState(customSections.get(label), label));
 				else
-					funnyCam.visible = persistentUpdate = true;
+					setMenuVisible(true);
 		}
 	}
 
@@ -150,6 +164,16 @@ class OptionsState extends MusicBeatState
 	{
 		TouchPadHider.initialize();
 		CustomSettings.load();
+
+		scripts = new StateScripts(this, 'OptionsState');
+		if (scripts.create())
+		{
+			replaced = true;
+			super.create();
+			scripts.call('onCreatePost');
+			return;
+		}
+
 		var insertAt:Int = options.indexOf('Open mods menu');
 		if (insertAt < 0) insertAt = options.indexOf('Editors');
 		if (insertAt < 0) insertAt = options.length;
@@ -159,6 +183,7 @@ class OptionsState extends MusicBeatState
 			options.insert(insertAt, section.title);
 			insertAt++;
 		}
+		scripts.call('onMenuOptions', [options]);
 		mainCam = initPsychCamera();
 		funnyCam = new FlxCamera();
 		funnyCam.bgColor.alpha = 0;
@@ -206,6 +231,7 @@ class OptionsState extends MusicBeatState
 		#end
 
 		super.create();
+		scripts.call('onCreatePost');
 	}
 
 	function createItem(option:String):Void
@@ -240,13 +266,25 @@ class OptionsState extends MusicBeatState
 		DiscordClient.changePresence("Options Menu", null);
 		#end
 		controls.isInSubstate = false;
-		persistentUpdate = funnyCam.visible = true;
-		items.busy = false;
+		setMenuVisible(true);
+		if (items != null)
+			items.busy = false;
+		scripts.call('onCloseSubState');
 
 		if (backButton != null) backButton.resetState();
 	}
 
 	override function update(elapsed:Float)
+	{
+		scripts.call('onUpdate', [elapsed]);
+		if (replaced)
+			super.update(elapsed);
+		else
+			updateMenu(elapsed);
+		scripts.call('onUpdatePost', [elapsed]);
+	}
+
+	function updateMenu(elapsed:Float)
 	{
 		super.update(elapsed);
 		if (exiting) return;
@@ -269,8 +307,9 @@ class OptionsState extends MusicBeatState
 	function goBack(playSound:Bool = true)
 	{
 		if (exiting) return;
+		if (scripts.call('onBack')) return;
 		exiting = true;
-		items.enabled = false;
+		if (items != null) items.enabled = false;
 		if (playSound) FlxG.sound.play(Paths.sound('cancelMenu'));
 		if (onPlayState)
 		{
@@ -283,6 +322,11 @@ class OptionsState extends MusicBeatState
 
 	override function destroy()
 	{
+		if (scripts != null)
+		{
+			scripts.call('onDestroy');
+			scripts.destroy();
+		}
 		ClientPrefs.loadPrefs();
 		super.destroy();
 	}
