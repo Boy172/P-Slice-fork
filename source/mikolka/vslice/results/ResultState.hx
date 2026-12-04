@@ -944,7 +944,7 @@ class ResultState extends MusicBeatSubState
               else
               {
                 FlxG.sound.pause(); //? fix sound
-                FlxG.switchState(targetState);
+                FlxG.switchState(mikolka.vslice.scripting.StateRegistry.resolve(targetState));
               }
             }
           });
@@ -957,7 +957,7 @@ class ResultState extends MusicBeatSubState
         }
         else
         {
-          FlxG.switchState(targetState);
+          FlxG.switchState(mikolka.vslice.scripting.StateRegistry.resolve(targetState));
         }
       }
     }
