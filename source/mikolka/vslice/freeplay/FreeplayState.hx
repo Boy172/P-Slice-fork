@@ -2037,7 +2037,7 @@ class FreeplayState extends MusicBeatSubstate
 				}
 				else
 				{
-					FlxG.switchState(new MainMenuState());
+					FlxG.switchState(mikolka.vslice.scripting.StateRegistry.resolve(new MainMenuState()));
 				}
 			});
 		}
