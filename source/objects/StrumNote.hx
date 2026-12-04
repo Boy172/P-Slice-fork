@@ -11,7 +11,7 @@ class StrumNote extends FlxSprite
 	public var resetAnim:Float = 0;
 	public var vslice:Bool = false;
 	public var isHeld:Void->Bool = null;
-	var confirmTimer:Float = 0;
+	var confirmHoldTimer:Float = -1;
 	static inline var CONFIRM_HOLD_TIME:Float = 0.15;
 	private var noteData:Int = 0;
 	public var direction:Float = 90;
@@ -65,6 +65,7 @@ class StrumNote extends FlxSprite
 		vslice = useVSlice && ClientPrefs.data.vsliceStrums;
 
 		texture = skin; //Load texture and anims
+		if(vslice) animation.finishCallback = onVSliceAnimFinished;
 		scrollFactor.set();
 		playAnim('static');
 	}
@@ -139,11 +140,70 @@ class StrumNote extends FlxSprite
 					animation.addByPrefix('confirm', 'right confirm', 24, false);
 			}
 		}
+		var confirmAnim = animation.getByName('confirm');
+		if(confirmAnim != null && confirmAnim.frames.length > 0)
+			animation.add('confirm-hold', [confirmAnim.frames[confirmAnim.frames.length - 1]], 24, true);
 		updateHitbox();
 
 		if(lastAnim != null)
 		{
 			playAnim(lastAnim, true);
+		}
+	}
+
+	function onVSliceAnimFinished(name:String):Void
+	{
+		if(player == 1 && name == 'confirm') confirmHoldTimer = 0;
+	}
+
+	function currentAnimName():String
+	{
+		return animation.curAnim != null ? animation.curAnim.name : '';
+	}
+
+	public function vPlayStatic():Void
+	{
+		playAnim('static', true);
+	}
+
+	public function vPlayPress():Void
+	{
+		playAnim('pressed', true);
+	}
+
+	public function vPlayConfirm():Void
+	{
+		playAnim('confirm', true);
+		confirmHoldTimer = player == 1 ? -1 : 0;
+	}
+
+	public function vHoldConfirm():Void
+	{
+		var current:String = currentAnimName();
+		if(current == 'confirm-hold') return;
+
+		if(current == 'confirm')
+		{
+			if(animation.curAnim.finished)
+			{
+				confirmHoldTimer = -1;
+				playAnim('confirm-hold');
+			}
+		}
+		else playAnim('confirm');
+	}
+
+	public function vNoteHit(sustain:Bool, time:Float):Void
+	{
+		if(sustain)
+		{
+			vHoldConfirm();
+			resetAnim = time;
+		}
+		else
+		{
+			vPlayConfirm();
+			resetAnim = 0;
 		}
 	}
 
@@ -155,33 +215,40 @@ class StrumNote extends FlxSprite
 	}
 
 	override function update(elapsed:Float) {
-		var confirming:Bool = vslice && animation.curAnim != null && animation.curAnim.name == 'confirm' && (resetAnim > 0 || isHeld != null);
-		if(confirming) {
-			if(animation.curAnim.finished) {
-				confirmTimer += elapsed;
-				if(confirmTimer >= CONFIRM_HOLD_TIME) {
-					var held:Bool = resetAnim <= 0 && isHeld != null && isHeld();
-					confirmTimer = 0;
-					resetAnim = 0;
-					playAnim(held ? 'pressed' : 'static');
-				}
-			}
-		}
-		else {
-			confirmTimer = 0;
-			if(resetAnim > 0) {
-				resetAnim -= elapsed;
-				if(resetAnim <= 0) {
-					playAnim('static');
-					resetAnim = 0;
-				}
+		if(vslice) updateVSlice(elapsed);
+		else if(resetAnim > 0) {
+			resetAnim -= elapsed;
+			if(resetAnim <= 0) {
+				playAnim('static');
+				resetAnim = 0;
 			}
 		}
 		super.update(elapsed);
 	}
 
+	function updateVSlice(elapsed:Float):Void
+	{
+		if(resetAnim > 0) {
+			resetAnim -= elapsed;
+			if(resetAnim <= 0) {
+				resetAnim = 0;
+				if(isHeld != null && isHeld()) vPlayPress();
+				else vPlayStatic();
+			}
+		}
+
+		if(confirmHoldTimer >= 0) {
+			confirmHoldTimer += elapsed;
+			if(confirmHoldTimer >= CONFIRM_HOLD_TIME) {
+				confirmHoldTimer = -1;
+				vPlayStatic();
+			}
+		}
+
+		if(isHeld != null && currentAnimName() == 'static' && isHeld()) vPlayPress();
+	}
+
 	public function playAnim(anim:String, ?force:Bool = false) {
-		confirmTimer = 0;
 		animation.play(anim, force);
 		if(animation.curAnim != null)
 		{
