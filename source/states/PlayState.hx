@@ -576,7 +576,7 @@ class PlayState extends MusicBeatState
 		FlxG.worldBounds.set(0, 0, FlxG.width, FlxG.height);
 		moveCameraSection();
 
-		healthBar = new Bar(0, FlxG.height * (!ClientPrefs.data.downScroll ? 0.89 : 0.11), 'healthBar', function()
+		healthBar = new Bar(0, FlxG.height * (!ClientPrefs.data.downScroll ? 0.89 : (arrowsLayout ? 0.1 : 0.11)), 'healthBar', function()
 		{
 			if (ClientPrefs.data.vsliceSmoothBar)
 			{
@@ -1781,7 +1781,7 @@ class PlayState extends MusicBeatState
 		{
 		// FlxG.log.add(i);
 		var targetAlpha:Float = 1;
-		if (player < 1)
+		if (player < 1 && !arrowsLayout)
 		{
 			if (!ClientPrefs.data.opponentStrums)
 				targetAlpha = 0;
@@ -1800,7 +1800,7 @@ class PlayState extends MusicBeatState
 		{
 			// babyArrow.y -= 10;
 			babyArrow.alpha = 0;
-			if (babyArrow.vslice && !arrowsLayout)
+			if (babyArrow.vslice)
 			{
 				babyArrow.y -= 10;
 				FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: targetAlpha}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
@@ -1836,7 +1836,16 @@ class PlayState extends MusicBeatState
 		babyArrow.playerPosition();
 
 		if (arrowsLayout)
+		{
 			placeArrowsStrum(babyArrow, i, player);
+			if (babyArrow.vslice && !isStoryMode && !skipArrowStartTween)
+			{
+				FlxTween.cancelTweensOf(babyArrow);
+				babyArrow.alpha = 0;
+				babyArrow.y -= 10;
+				FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: targetAlpha}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
+			}
+		}
 		else if (wideLayout)
 		{
 			var wideBase:Float = player == 1 ? (FlxG.width / 2 + 64 + wideCutout * 0.2) : (52 + wideCutout * 0.4);
