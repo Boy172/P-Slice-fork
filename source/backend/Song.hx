@@ -30,6 +30,9 @@ typedef SwagSong =
 
 	@:optional var arrowSkin:String;
 	@:optional var splashSkin:String;
+	@:optional var arrowSkins:Array<String>;
+	@:optional var keys:Int;
+	@:optional var lanes:Int;
 }
 
 typedef SwagSection =
@@ -64,7 +67,7 @@ class Song
 	public var gfVersion:String = 'gf';
 	public var format:String = 'psych_v1';
 
-	public static function convert(songJson:Dynamic) // Convert old charts to psych_v1 format
+	public static function convert(songJson:Dynamic, ?flipLanes:Bool = true) // Convert old charts to psych_v1 format
 	{
 		if(songJson.gfVersion == null)
 		{
@@ -110,8 +113,11 @@ class Song
 
 			for (note in section.sectionNotes)
 			{
-				var gottaHitNote:Bool = (note[1] < 4) ? section.mustHitSection : !section.mustHitSection;
-				note[1] = (note[1] % 4) + (gottaHitNote ? 0 : 4);
+				if(flipLanes)
+				{
+					var gottaHitNote:Bool = (note[1] < 4) ? section.mustHitSection : !section.mustHitSection;
+					note[1] = (note[1] % 4) + (gottaHitNote ? 0 : 4);
+				}
 
 				if(note[3] != null && !Std.isOfType(note[3], String))
 					note[3] = Note.defaultNoteTypes[note[3]]; //compatibility with Week 7 and 0.1-0.3 psych charts
@@ -125,6 +131,7 @@ class Song
 	{
 		if(folder == null) folder = jsonInput;
 		PlayState.SONG = getChart(jsonInput, folder);
+		NMVNoteSkin.setup(PlayState.SONG != null ? PlayState.SONG.arrowSkins : null);
 		loadedSongName = folder;
 		chartPath = _lastPath;
 		#if windows
@@ -147,9 +154,29 @@ class Song
 
 		if(NativeFileSystem.exists(_lastPath))
 			rawData = NativeFileSystem.getContent(_lastPath);
-
+		else
+		{
+			var nmvPath:String = nmvChartPath(formattedFolder, formattedSong);
+			if(nmvPath != null)
+			{
+				_lastPath = nmvPath;
+				rawData = NativeFileSystem.getContent(nmvPath);
+			}
+		}
 
 		return rawData != null ? parseJSON(rawData, jsonInput) : null;
+	}
+
+	static function nmvChartPath(folder:String, song:String):String
+	{
+		var diff:String = song;
+		if(diff.startsWith(folder)) diff = diff.substr(folder.length);
+		while(diff.startsWith('-')) diff = diff.substr(1);
+		if(diff.length < 1) diff = Paths.formatToSongPath(Difficulty.getDefault());
+
+		var path:String = Paths.json('$folder/charts/$diff');
+		if(NativeFileSystem.exists(path)) return path;
+		return null;
 	}
 
 	public static function parseJSON(rawData:String, ?nameForError:String = null, ?convertTo:String = 'psych_v1'):SwagSong
@@ -170,7 +197,15 @@ class Song
 			switch(convertTo)
 			{
 				case 'psych_v1':
-					if(!fmt.startsWith('psych_v1')) //Convert to Psych 1.0 format
+					if(fmt == 'nmv2')
+					{
+						trace('converting NMV chart $nameForError...');
+						songJson.format = 'psych_v1_nmv';
+						convert(songJson, false);
+						if(songJson.keys != null && songJson.keys != 4)
+							trace('NMV chart $nameForError usa ${songJson.keys} teclas, P-Slice solo soporta 4');
+					}
+					else if(!fmt.startsWith('psych_v1')) //Convert to Psych 1.0 format
 					{
 						trace('converting chart $nameForError with format $fmt to psych_v1 format...');
 						songJson.format = 'psych_v1_convert';
