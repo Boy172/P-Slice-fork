@@ -52,6 +52,7 @@ class MainMenuState extends MusicBeatState
 
 	var stickerSubState:Bool;
 	public var scripts:StateScripts;
+	public var freeplayCarrier:Bool = false;
 
 	function get_canInteract():Bool
 	{
@@ -244,7 +245,7 @@ class MainMenuState extends MusicBeatState
 		FlxTransitionableState.skipNextTransIn = true;
 		FlxTransitionableState.skipNextTransOut = true;
 
-		openSubState(new FreeplayState());
+		FreeplayState.openFrom(this);
 	}
 
 	function restoreItems():Void
