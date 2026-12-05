@@ -307,6 +307,9 @@ class FreeplayState extends MusicBeatSubstate
 			super.create();
 			FlxG.state.persistentUpdate = false;
 			scripts.call('onCreatePost');
+			camera.fade(0xFF000000, 0.4, true);
+			if (!scripts.call('onSongPreview', [null]))
+				playDefaultMusic();
 			return;
 		}
 
@@ -2547,6 +2550,29 @@ class FreeplayState extends MusicBeatSubstate
 			tweenCurSongColor(daSongCapsule);
 	}
 
+	public static function playDefaultMusic():Void
+	{
+		FunkinSound.playMusic('freeplayRandom', {
+			startingVolume: 0.0,
+			overrideExisting: true,
+			restartTrack: false
+		});
+		if (FlxG.sound.music != null)
+			FlxG.sound.music.fadeIn(2, 0, 0.7);
+	}
+
+	public static function openFrom(host:MusicBeatState):Void
+	{
+		if (mikolka.vslice.scripting.StateRegistry.isReplaced('FreeplayState'))
+		{
+			FlxTransitionableState.skipNextTransIn = false;
+			FlxTransitionableState.skipNextTransOut = false;
+			mikolka.vslice.scripting.StateRegistry.open('FreeplayState');
+			return;
+		}
+		host.openSubState(new FreeplayState());
+	}
+
 	public function playCurSongPreview(?daSongCapsule:SongMenuItem):Void
 	{
 		if (daSongCapsule == null)
@@ -2612,7 +2638,15 @@ class FreeplayState extends MusicBeatSubstate
 	 */
 	public static function build(?params:FreeplayStateParams, ?stickers:StickerSubState):MusicBeatState
 	{
+		if (mikolka.vslice.scripting.StateRegistry.isReplaced('FreeplayState'))
+		{
+			final replacement = mikolka.vslice.scripting.StateRegistry.create('FreeplayState');
+			if (Std.isOfType(replacement, MusicBeatState))
+				return cast replacement;
+		}
+
 		var result = new MainMenuState(true);
+		result.freeplayCarrier = true;
 		result.openSubState(new FreeplayState(params, stickers));
 		result.persistentUpdate = false;
 		result.persistentDraw = true;
