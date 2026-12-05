@@ -1872,7 +1872,7 @@ function placeArrowsStrum(strum:StrumNote, lane:Int, player:Int):Void
 		final pair:Float = 35 * amp;
 		final offsets:Array<Float> = [-2 * pair, step - 2 * pair, 2 * step + pair, 3 * step + pair];
 		final lineX:Float = (FlxG.width - 4 * step) / 2 + 48;
-		final lineY:Float = (FlxG.height - (24 + 161)) * 0.95 - 24 + (isPixelStage ? -10 : 10);
+		final lineY:Float = (FlxG.height - 161) * 0.95 - 24 + (isPixelStage ? -10 : 10);
 
 		centerX = lineX + offsets[lane % 4] + initialOffset + halfBoxW;
 		centerY = lineY + halfBoxH;
