@@ -148,38 +148,29 @@ class Hitbox extends MobileInputManager
 
 	function layoutZones():Void
 	{
-		var strums:Array<StrumNote> = null;
 		var game:PlayState = PlayState.instance;
-		if (game != null && game.playerStrums != null && game.playerStrums.length >= 4)
-			strums = [for (i in 0...4) game.playerStrums.members[i]];
+		var ready:Bool = game != null && game.playerStrums != null && game.playerStrums.length >= 4;
 
-		var edges:Array<Float> = [];
-		var top:Float;
-		if (strums != null)
-		{
-			var centers:Array<Float> = [for (strum in strums) strum.x + strum.width / 2];
-			edges.push(centers[0] - 164.5 * 0.85);
-			for (i in 1...4)
-				edges.push((centers[i - 1] + centers[i]) / 2);
-			edges.push(centers[3] + 164.5 * 1.85);
-			top = Math.min(strums[0].y + strums[0].height / 2, strums[3].y + strums[3].height / 2) - 80.5 - 220;
-		}
-		else
-		{
-			for (i in 0...5)
-				edges.push(FlxG.width / 4 * i);
-			top = FlxG.height * 0.4;
-		}
-
-		top = Math.max(0, top);
-		var zoneHeight:Float = 161 * 8;
 		for (i in 0...4)
 		{
 			var zone:TouchButton = arrowZones[i];
-			zone.x = edges[i];
-			zone.y = top;
-			zone.width = edges[i + 1] - edges[i];
-			zone.height = zoneHeight;
+			if (ready)
+			{
+				var strum:StrumNote = game.playerStrums.members[i];
+				var centerX:Float = strum.x + strum.width / 2;
+				var centerY:Float = strum.y + strum.height / 2;
+				zone.x = centerX - 82.25 - 329 * 0.175;
+				zone.y = centerY - 80.5 - 220;
+				zone.width = 329 * 1.35;
+				zone.height = 161 * 8;
+			}
+			else
+			{
+				zone.x = FlxG.width / 4 * i;
+				zone.y = FlxG.height * 0.4;
+				zone.width = FlxG.width / 4;
+				zone.height = 161 * 8;
+			}
 		}
 	}
 
