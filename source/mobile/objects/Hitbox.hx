@@ -151,26 +151,41 @@ class Hitbox extends MobileInputManager
 		var game:PlayState = PlayState.instance;
 		var ready:Bool = game != null && game.playerStrums != null && game.playerStrums.length >= 4;
 
-		for (i in 0...4)
+		if (!ready)
 		{
-			var zone:TouchButton = arrowZones[i];
-			if (ready)
+			for (i in 0...4)
 			{
-				var strum:StrumNote = game.playerStrums.members[i];
-				var centerX:Float = strum.x + strum.width / 2;
-				var centerY:Float = strum.y + strum.height / 2;
-				zone.x = centerX - 82.25 - 329 * 0.175;
-				zone.y = centerY - 80.5 - 220;
-				zone.width = 329 * 1.35;
-				zone.height = 161 * 8;
-			}
-			else
-			{
+				var zone:TouchButton = arrowZones[i];
 				zone.x = FlxG.width / 4 * i;
 				zone.y = FlxG.height * 0.4;
 				zone.width = FlxG.width / 4;
 				zone.height = 161 * 8;
 			}
+			return;
+		}
+
+		var centers:Array<Float> = [];
+		for (i in 0...4)
+		{
+			var strum:StrumNote = game.playerStrums.members[i];
+			centers.push(strum.x + strum.width / 2);
+		}
+
+		var strum0:StrumNote = game.playerStrums.members[0];
+		var top:Float = strum0.y + strum0.height / 2 - 80.5 - 220;
+
+		var edges:Array<Float> = [centers[0] - (centers[1] - centers[0]) / 2];
+		for (i in 1...4)
+			edges.push((centers[i - 1] + centers[i]) / 2);
+		edges.push(centers[3] + (centers[3] - centers[2]) / 2);
+
+		for (i in 0...4)
+		{
+			var zone:TouchButton = arrowZones[i];
+			zone.x = edges[i];
+			zone.y = top;
+			zone.width = edges[i + 1] - edges[i];
+			zone.height = 161 * 8;
 		}
 	}
 
