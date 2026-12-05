@@ -10,7 +10,6 @@ class StrumNote extends FlxSprite
 {
 	public var rgbShader:RGBShaderReference;
 	public var resetAnim:Float = 0;
-	public var vslice:Bool = false;
 	public var isHeld:Void->Bool = null;
 	var confirmHoldTimer:Float = -1;
 	var holdFromVSlice:Bool = false;
@@ -31,7 +30,7 @@ class StrumNote extends FlxSprite
 	}
 
 	public var useRGBShader:Bool = true;
-	public function new(x:Float, y:Float, leData:Int, player:Int, ?useVSlice:Bool = false) {
+	public function new(x:Float, y:Float, leData:Int, player:Int) {
 		animation = new PsychAnimationController(this);
 
 		rgbShader = new RGBShaderReference(this, Note.initializeGlobalRGBShader(leData));
@@ -64,10 +63,8 @@ class StrumNote extends FlxSprite
 		var customSkin:String = skin + Note.getNoteSkinPostfix();
 		if(Paths.fileExists('images/$customSkin.png', IMAGE)) skin = customSkin;
 
-		vslice = useVSlice && ClientPrefs.data.vsliceStrums;
-
-		texture = skin; //Load texture and anims
-		if(vslice) animation.finishCallback = onVSliceAnimFinished;
+		texture = skin;
+		animation.finishCallback = onVSliceAnimFinished;
 		scrollFactor.set();
 		playAnim('static');
 	}
@@ -116,7 +113,7 @@ class StrumNote extends FlxSprite
 		{
 			frames = Paths.getSparrowAtlas(texture);
 			holdFromVSlice = false;
-			if(vslice)
+			if(texture == Note.defaultNoteSkin)
 			{
 				var vsliceFrames:FlxAtlasFrames = Paths.getSparrowAtlas('noteStrumline');
 				if(vsliceFrames != null)
@@ -242,14 +239,7 @@ class StrumNote extends FlxSprite
 	}
 
 	override function update(elapsed:Float) {
-		if(vslice) updateVSlice(elapsed);
-		else if(resetAnim > 0) {
-			resetAnim -= elapsed;
-			if(resetAnim <= 0) {
-				playAnim('static');
-				resetAnim = 0;
-			}
-		}
+		updateVSlice(elapsed);
 		super.update(elapsed);
 	}
 
