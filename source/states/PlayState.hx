@@ -1789,7 +1789,7 @@ class PlayState extends MusicBeatState
 				targetAlpha = 0.35;
 		}
 
-		var babyArrow:StrumNote = new StrumNote(strumLineX, player==1 ? playerStrumLineY : strumLineY, i, player, true);
+		var babyArrow:StrumNote = new StrumNote(strumLineX, player==1 ? playerStrumLineY : strumLineY, i, player);
 		if (player == 1)
 		{
 			var strumIndex:Int = i;
@@ -1800,13 +1800,8 @@ class PlayState extends MusicBeatState
 		{
 			// babyArrow.y -= 10;
 			babyArrow.alpha = 0;
-			if (babyArrow.vslice)
-			{
-				babyArrow.y -= 10;
-				FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: targetAlpha}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
-			}
-			else
-				FlxTween.tween(babyArrow, {/*y: babyArrow.y + 10,*/ alpha: targetAlpha}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
+			babyArrow.y -= 10;
+			FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: targetAlpha}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
 		}
 		else
 			babyArrow.alpha = targetAlpha;
@@ -1838,7 +1833,7 @@ class PlayState extends MusicBeatState
 		if (arrowsLayout)
 		{
 			placeArrowsStrum(babyArrow, i, player);
-			if (babyArrow.vslice && !isStoryMode && !skipArrowStartTween)
+			if (!isStoryMode && !skipArrowStartTween)
 			{
 				FlxTween.cancelTweensOf(babyArrow);
 				babyArrow.alpha = 0;
@@ -3696,10 +3691,7 @@ private function keyPressed(key:Int)
 	var spr:StrumNote = playerStrums.members[key];
 	if (strumsBlocked[key] != true && spr != null && !spr.animation.curAnim.name.startsWith('confirm'))
 	{
-		if (spr.vslice)
-			spr.vPlayPress();
-		else
-			spr.playAnim('pressed');
+		spr.vPlayPress();
 		spr.resetAnim = 0;
 	}
 	callOnScripts('onKeyPress', [key]);
@@ -3735,10 +3727,7 @@ private function keyReleased(key:Int)
 	var spr:StrumNote = playerStrums.members[key];
 	if (spr != null)
 	{
-		if (spr.vslice)
-			spr.vPlayStatic();
-		else
-			spr.playAnim('static');
+		spr.vPlayStatic();
 		spr.resetAnim = 0;
 	}
 	callOnScripts('onKeyRelease', [key]);
@@ -4115,10 +4104,7 @@ public function goodNoteHit(note:Note):Void
 			var spr = playerStrums.members[note.noteData];
 			if (spr != null)
 			{
-				if (spr.vslice)
-					spr.vNoteHit(note.isSustainNote, Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
-				else
-					spr.playAnim('confirm', true);
+				spr.vNoteHit(note.isSustainNote, Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
 			}
 		}
 		else
@@ -4606,13 +4592,7 @@ function strumPlayAnim(isDad:Bool, id:Int, time:Float, ?sustain:Bool = false)
 
 	if (spr != null)
 	{
-		if (spr.vslice)
-			spr.vNoteHit(sustain, time);
-		else
-		{
-			spr.playAnim('confirm', true);
-			spr.resetAnim = time;
-		}
+		spr.vNoteHit(sustain, time);
 	}
 }
 
