@@ -59,7 +59,6 @@ import states.InitState;
 	public var loggingType:String = "None";
 	public var vsliceLegacyBar:Bool = false;
 	public var vsliceSubtitles:Bool = true;
-	public var vsliceStrums:Bool = true;
 	public var vsliceNaughtyness:Bool = #if mobile false #else true #end;
 	public var vsliceForceNewTag:Bool = false;
 
