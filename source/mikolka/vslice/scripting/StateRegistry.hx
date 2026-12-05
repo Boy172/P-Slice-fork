@@ -231,6 +231,24 @@ class StateRegistry
 		return result;
 	}
 
+	static function replacementFor(key:String):String
+	{
+		if (scriptReplacements.exists(key))
+			return scriptReplacements.get(key);
+		if (replacements.exists(key))
+			return replacements.get(key);
+		return null;
+	}
+
+	static function instantiate(script:String, key:String):FlxState
+	{
+		if (registered.exists(script))
+			return registered.get(script)();
+		if (scriptRegistered.exists(script))
+			return scriptRegistered.get(script)();
+		return new ScriptedState(script, key);
+	}
+
 	public static function create(name:String):FlxState
 	{
 		refresh();
@@ -239,7 +257,12 @@ class StateRegistry
 		if (registered.exists(name))
 			return registered.get(name)();
 		if (builtIns.exists(name))
-			return resolve(builtIns.get(name)());
+		{
+			final script:String = replacementFor(name);
+			if (script != null)
+				return instantiate(script, name);
+			return builtIns.get(name)();
+		}
 		ScriptErrorLog.error('State desconocido: $name');
 		return null;
 	}
@@ -274,7 +297,9 @@ class StateRegistry
 	{
 		if (!useTransition)
 			flixel.addons.transition.FlxTransitionableState.skipNextTransIn = true;
+		bypass = true;
 		MusicBeatState.switchState(state);
+		bypass = false;
 	}
 
 	public static function resolve(next:FlxState):FlxState
@@ -291,24 +316,18 @@ class StateRegistry
 		if (Std.isOfType(next, ScriptedState))
 			return next;
 
+		if (Std.isOfType(next, mikolka.vslice.ui.MainMenuState) && cast(next, mikolka.vslice.ui.MainMenuState).freeplayCarrier)
+			return next;
+
 		refresh();
 		final key:String = shortName(next);
 		if (!builtIns.exists(key))
 			return next;
 
-		var script:String = null;
-		if (scriptReplacements.exists(key))
-			script = scriptReplacements.get(key);
-		else if (replacements.exists(key))
-			script = replacements.get(key);
-
+		final script:String = replacementFor(key);
 		if (script == null)
 			return next;
 
-		if (registered.exists(script))
-			return registered.get(script)();
-		if (scriptRegistered.exists(script))
-			return scriptRegistered.get(script)();
-		return new ScriptedState(script);
+		return instantiate(script, key);
 	}
 }
