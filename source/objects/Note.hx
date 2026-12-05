@@ -1,6 +1,7 @@
 package objects;
 
 import backend.animation.PsychAnimationController;
+import backend.NMVNoteSkin;
 import backend.NoteTypesConfig;
 
 import shaders.RGBPalette;
@@ -84,6 +85,8 @@ class Note extends FlxSprite
 	public var eventVal2:String = '';
 
 	public var rgbShader:RGBShaderReference;
+	public var nmv:NMVNoteSkin = null;
+	public static var nmvNext:NMVNoteSkin = null;
 	public static var globalRgbShaders:Array<RGBPalette> = [];
 	public var inEditor:Bool = false;
 
@@ -178,6 +181,17 @@ class Note extends FlxSprite
 		var arr:Array<FlxColor> = ClientPrefs.data.arrowRGB[noteData];
 		if(PlayState.isPixelStage) arr = ClientPrefs.data.arrowRGBPixel[noteData];
 
+		if(nmv != null)
+		{
+			if(!nmv.inGameColoring)
+			{
+				rgbShader.enabled = false;
+				return;
+			}
+			var custom:Array<FlxColor> = nmv.noteColors(noteData);
+			if(custom != null) arr = custom;
+		}
+
 		if (arr != null && noteData > -1 && noteData <= arr.length)
 		{
 			rgbShader.r = arr[0];
@@ -194,6 +208,11 @@ class Note extends FlxSprite
 
 	private function set_noteType(value:String):String {
 		noteSplashData.texture = PlayState.SONG != null ? PlayState.SONG.splashSkin : 'noteSplashes/noteSplashes';
+		if(nmv != null)
+		{
+			if(nmv.splashTexture != null && Paths.fileExists('images/' + nmv.splashTexture + '.png', IMAGE)) noteSplashData.texture = nmv.splashTexture;
+			if(!nmv.splashesEnabled) noteSplashData.disabled = true;
+		}
 		defaultRGB();
 
 		if(noteData > -1 && noteType != value) {
@@ -259,11 +278,14 @@ class Note extends FlxSprite
 		if(!inEditor) this.strumTime += ClientPrefs.data.noteOffset;
 
 		this.noteData = noteData;
+		nmv = nmvNext;
+		nmvNext = null;
 
 		if(noteData > -1)
 		{
 			rgbShader = new RGBShaderReference(this, initializeGlobalRGBShader(noteData));
 			if(PlayState.SONG != null && PlayState.SONG.disableNoteRGB) rgbShader.enabled = false;
+			if(nmv != null && !nmv.inGameColoring) rgbShader.enabled = false;
 			texture = '';
 
 			x += swagWidth * (noteData);
@@ -362,6 +384,12 @@ class Note extends FlxSprite
 		if(texture == null) texture = '';
 		if(postfix == null) postfix = '';
 
+		if(nmv != null)
+		{
+			reloadNMV();
+			return;
+		}
+
 		var skin:String = texture + postfix;
 		if(texture.length < 1)
 		{
@@ -427,6 +455,55 @@ class Note extends FlxSprite
 
 		if(animName != null)
 			animation.play(animName, true);
+	}
+
+	function reloadNMV():Void
+	{
+		var animName:String = null;
+		if(animation.curAnim != null) animName = animation.curAnim.name;
+		var lastScaleY:Float = scale.y;
+
+		frames = (prevNote?._loadedSkin == nmv.noteTexture && prevNote?.frames != null)
+			? prevNote.frames
+			: Paths.getSparrowAtlas(nmv.noteTexture);
+		_loadedSkin = nmv.noteTexture;
+		antialiasing = nmv.antialiasing && ClientPrefs.data.antialiasing;
+		loadNMVAnims();
+		if(!isSustainNote)
+		{
+			centerOffsets();
+			centerOrigin();
+		}
+
+		if(isSustainNote) scale.y = lastScaleY;
+		updateHitbox();
+
+		if(animName != null) animation.play(animName, true);
+	}
+
+	function loadNMVAnims():Void
+	{
+		var col:String = colArray[noteData];
+		if(col == null || noteData >= nmv.noteAnims.length) return;
+		var set = nmv.noteAnims[noteData];
+
+		if(isSustainNote)
+		{
+			addNMVAnim(col + 'holdend', set.get('holdend'));
+			if(animation.getByName(col + 'holdend') == null)
+				attemptToAddAnimationByPrefix(col + 'holdend', 'pruple end hold', 24, true);
+			addNMVAnim(col + 'hold', set.get('hold'));
+		}
+		else addNMVAnim(col + 'Scroll', set.get('scroll'));
+
+		setGraphicSize(Std.int(width * nmv.noteScale));
+		updateHitbox();
+	}
+
+	function addNMVAnim(name:String, data:NMVAnim):Void
+	{
+		if(data == null) return;
+		attemptToAddAnimationByPrefix(name, data.xmlName, data.fps, data.looping);
 	}
 
 	public static function getNoteSkinPostfix()
