@@ -144,7 +144,7 @@ class DesktopMenuState extends FlxBasic
 									FlxTransitionableState.skipNextTransIn = true;
 									FlxTransitionableState.skipNextTransOut = true;
 
-									host.openSubState(new FreeplayState());
+									FreeplayState.openFrom(host);
 									host.subStateOpened.addOnce(state ->
 									{
 										for (i in 0...menuItems.members.length)
