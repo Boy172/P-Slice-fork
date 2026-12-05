@@ -482,7 +482,11 @@ class EditorPlayState extends MusicBeatSubstate
 			babyArrow.alpha = targetAlpha;
 
 			if (player == 1)
+			{
+				var strumIndex:Int = i;
+				babyArrow.isHeld = function() return controls.pressed(keysArray[strumIndex]);
 				playerStrums.add(babyArrow);
+			}
 			else
 			{
 				if(ClientPrefs.data.middleScroll)
@@ -743,7 +747,7 @@ class EditorPlayState extends MusicBeatSubstate
 		var spr:StrumNote = playerStrums.members[key];
 		if(spr != null && spr.animation.curAnim.name != 'confirm')
 		{
-			spr.playAnim('pressed');
+			spr.vPlayPress();
 			spr.resetAnim = 0;
 		}
 	}
@@ -762,7 +766,7 @@ class EditorPlayState extends MusicBeatSubstate
 		var spr:StrumNote = playerStrums.members[key];
 		if(spr != null)
 		{
-			spr.playAnim('static');
+			spr.vPlayStatic();
 			spr.resetAnim = 0;
 		}
 	}
@@ -834,8 +838,7 @@ class EditorPlayState extends MusicBeatSubstate
 
 		var strum:StrumNote = opponentStrums.members[Std.int(Math.abs(note.noteData))];
 		if(strum != null) {
-			strum.playAnim('confirm', true);
-			strum.resetAnim = Conductor.stepCrochet * 1.25 / 1000 / playbackRate;
+			strum.vNoteHit(note.isSustainNote, Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
 		}
 		note.hitByOpponent = true;
 
@@ -871,7 +874,7 @@ class EditorPlayState extends MusicBeatSubstate
 		}
 
 		var spr:StrumNote = playerStrums.members[note.noteData];
-		if(spr != null) spr.playAnim('confirm', true);
+		if(spr != null) spr.vNoteHit(note.isSustainNote, Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
 		vocals.volume = 1;
 
 		spawnHoldSplashOnNote(note);
