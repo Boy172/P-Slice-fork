@@ -63,7 +63,7 @@ class MobileMenuState extends FlxBasic {
 			FlxTransitionableState.skipNextTransIn = true;
 			FlxTransitionableState.skipNextTransOut = true;
 
-			host.openSubState(new FreeplayState());
+			FreeplayState.openFrom(host);
 			host.subStateOpened.addOnce(state ->
 			{
 				grid.revealButtons();
