@@ -28,6 +28,7 @@ import mikolka.vslice.results.ResultState;
 import states.editors.ChartingState;
 import states.editors.CharacterEditorState;
 import substates.PauseSubState;
+import mikolka.vslice.components.PauseButtonSprites;
 import substates.GameOverSubstate;
 #if !flash
 import flixel.addons.display.FlxRuntimeShader;
@@ -211,6 +212,12 @@ class PlayState extends MusicBeatState
 	public var camHUD:FlxCamera;
 	public var camGame:FlxCamera;
 	public var camOther:FlxCamera;
+	#if TOUCH_CONTROLS_ALLOWED
+	var pauseButton:FlxSprite;
+	var pauseCircle:FlxSprite;
+	var pauseUiHidden:Bool = false;
+	var hitboxWasVisible:Bool = true;
+	#end
 	public var luaTpadCam:FlxCamera;
 	public var camSubtitles:FlxCamera;
 	public var subtitles:Subtitles;
@@ -725,6 +732,7 @@ class PlayState extends MusicBeatState
 		#if (TOUCH_CONTROLS_ALLOWED)
 		addTouchPad('NONE', 'P');
 		addTouchPadCamera();
+		initPauseButton();
 		#end
 
 		super.create();
@@ -1913,6 +1921,7 @@ public var canResync:Bool = true;
 override function closeSubState()
 {
 	super.closeSubState();
+	restorePauseUI();
 
 	stagesFunc(function(stage:BaseStage) stage.closeSubState());
 	if (paused)
@@ -2040,6 +2049,11 @@ override public function update(elapsed:Float)
 
 	setOnScripts('curDecStep', curDecStep);
 	setOnScripts('curDecBeat', curDecBeat);
+
+	#if TOUCH_CONTROLS_ALLOWED
+	if (pauseButton != null && touchPad != null && !pauseUiHidden)
+		pauseButton.visible = pauseCircle.visible = touchPad.visible && !endingSong;
+	#end
 
 	if (botplayTxt != null && botplayTxt.visible)
 	{
@@ -2307,6 +2321,75 @@ function set_health(value:Float):Float // You can alter how icon animations work
 	if(iconP2?.animation?.curAnim?.curFrame != null)
 		iconP2.animation.curAnim.curFrame = (healthBar.percent > 80) ? 1 : 0; // If health is over 80%, change opponent icon to frame 1 (losing icon), otherwise, frame 0 (normal)
 	return health;
+}
+
+#if TOUCH_CONTROLS_ALLOWED
+function initPauseButton():Void
+{
+	pauseButton = PauseButtonSprites.createButton();
+	pauseCircle = PauseButtonSprites.createCircle(pauseButton);
+	pauseButton.cameras = [tpadCam];
+	pauseCircle.cameras = [tpadCam];
+	add(pauseCircle);
+	add(pauseButton);
+
+	var zone:TouchButton = new TouchButton(pauseButton.x, pauseButton.y, [MobileInputID.P]);
+	zone.statusAlphas = [];
+	zone.statusIndicatorType = NONE;
+	zone.makeGraphic(Std.int(pauseButton.width), Std.int(pauseButton.height), FlxColor.TRANSPARENT);
+	zone.immovable = zone.multiTouch = true;
+	zone.solid = zone.moves = false;
+	zone.onDown.callback = function()
+	{
+		pauseButton.animation.play('hold');
+		touchPad.onButtonDown.dispatch(zone);
+	};
+	zone.onOut.callback = zone.onUp.callback = function()
+	{
+		pauseButton.animation.play('idle');
+		touchPad.onButtonUp.dispatch(zone);
+	};
+
+	var previous:TouchButton = touchPad.buttonP;
+	touchPad.remove(previous, true);
+	previous.destroy();
+	touchPad.buttonP = zone;
+	touchPad.add(zone);
+	zone.cameras = [tpadCam];
+	touchPad.updateTrackedButtons();
+}
+#end
+
+public function preparePauseUI():Void
+{
+	#if TOUCH_CONTROLS_ALLOWED
+	if (pauseButton == null || pauseUiHidden)
+		return;
+	pauseUiHidden = true;
+	FlxTween.cancelTweensOf(pauseButton);
+	FlxTween.cancelTweensOf(pauseCircle);
+	pauseButton.alpha = 0;
+	pauseCircle.alpha = 0;
+	if (hitbox != null)
+	{
+		hitboxWasVisible = hitbox.visible;
+		hitbox.visible = false;
+	}
+	#end
+}
+
+function restorePauseUI():Void
+{
+	#if TOUCH_CONTROLS_ALLOWED
+	if (!pauseUiHidden)
+		return;
+	pauseUiHidden = false;
+	pauseButton.animation.play('idle');
+	FlxTween.tween(pauseButton, {alpha: 1}, 0.25, {ease: FlxEase.quartOut});
+	FlxTween.tween(pauseCircle, {alpha: PauseButtonSprites.CIRCLE_ALPHA}, 0.25, {ease: FlxEase.quartOut});
+	if (hitbox != null)
+		hitbox.visible = hitboxWasVisible;
+	#end
 }
 
 function openPauseMenu()
