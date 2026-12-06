@@ -22,6 +22,7 @@ class ModSelectState extends MusicBeatState
 	static inline var P_ITEM:Int = 2;
 	static inline var P_SCROLL:Int = 3;
 	static inline var P_DRAG:Int = 4;
+	static inline var P_GEAR:Int = 5;
 
 	static inline var BTN_BACK:Int = 0;
 	static inline var BTN_FOLDER:Int = 1;
@@ -104,6 +105,7 @@ class ModSelectState extends MusicBeatState
 	var pressBtn:Int = -1;
 	var pressList:ModMenuList;
 	var pressItem:ModMenuItem;
+	var pressGear:ModMenuItem;
 	var scrollStart:Float = 0;
 	var dragItem:ModMenuItem;
 	var dragDX:Float = 0;
@@ -635,6 +637,12 @@ class ModSelectState extends MusicBeatState
 					pressList = list;
 					pressItem = list.itemAt(ptrX, ptrY);
 					scrollStart = list.targetScroll;
+					if (pressItem != null && pressItem.gearHits(ptrX, ptrY))
+					{
+						mode = P_GEAR;
+						pressGear = pressItem;
+						pressItem = null;
+					}
 				}
 			}
 			return;
@@ -659,6 +667,14 @@ class ModSelectState extends MusicBeatState
 				}
 				else if (movable && pressTime >= 0.4 && ptrDown) startDrag(pressItem);
 
+			case P_GEAR:
+				if (Math.abs(dy) > 12)
+				{
+					mode = P_SCROLL;
+					pressGear = null;
+					pressList.snap = true;
+				}
+
 			case P_SCROLL:
 				pressList.targetScroll = scrollStart + dy;
 				pressList.clamp();
@@ -680,6 +696,9 @@ class ModSelectState extends MusicBeatState
 				case P_ITEM:
 					if (pressItem != null && !pressItem.entry.isBase && pressTime < 0.4) toggle(pressItem);
 
+				case P_GEAR:
+					if (pressGear != null && pressGear.gearHits(ptrX, ptrY)) openModSettings(pressGear);
+
 				case P_SCROLL:
 					pressList.snap = false;
 
@@ -688,6 +707,7 @@ class ModSelectState extends MusicBeatState
 			}
 
 			mode = P_NONE;
+			pressGear = null;
 			pressItem = null;
 			pressList = null;
 			pressBtn = -1;
@@ -795,6 +815,17 @@ class ModSelectState extends MusicBeatState
 			FlxG.sound.play(Paths.sound('cancelMenu'), 0.4);
 			pressBack();
 			return;
+		}
+
+		if (usingKeys && controls.RESET)
+		{
+			var focus:ModMenuList = sel == SEL_DIS ? disabledList : (sel == SEL_ENA ? enabledList : null);
+			var picked:ModMenuItem = focus != null ? focus.selectedItem() : null;
+			if (picked != null && picked.entry.settings != null)
+			{
+				openModSettings(picked);
+				return;
+			}
 		}
 
 		if (!(up || down || left || right || accept)) return;
@@ -978,6 +1009,27 @@ class ModSelectState extends MusicBeatState
 			case SEL_BACK:
 				backBtn.playAnimation('highlighted', true, false, true);
 		}
+	}
+
+	function openModSettings(item:ModMenuItem):Void
+	{
+		if (item == null || item.entry.settings == null || exiting) return;
+
+		playTick();
+		item.playGear();
+		mode = P_NONE;
+
+		var hidden:Array<FlxCamera> = [camLists, camChars, camHUD, camTop];
+		for (cam in hidden) cam.visible = false;
+
+		var settingsMenu:options.ModSettingsSubState = new options.ModSettingsSubState(item.entry.settings, item.entry.folder, item.entry.name);
+		subStateClosed.addOnce(function(closed:flixel.FlxSubState)
+		{
+			for (cam in hidden) cam.visible = true;
+			mode = P_NONE;
+			allowInput = true;
+		});
+		openSubState(settingsMenu);
 	}
 
 	function pressBack():Void
