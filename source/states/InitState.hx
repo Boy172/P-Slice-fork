@@ -135,7 +135,7 @@ class InitState extends MusicBeatState
 		if (ClientPrefs.data.checkForUpdates)
 		{
 			trace('checking for update');
-			var http = new haxe.Http("https://raw.githubusercontent.com/mikolka9144/P-Slice/master/gitVersion.txt");
+			var http = new haxe.Http("https://raw.githubusercontent.com/Boy172/p-slice-fork/vslice-fullscreen/gitVersion.txt");
 
 			http.onData = function(data:String)
 			{
