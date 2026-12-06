@@ -36,8 +36,15 @@ class StateTrace
 	public static function log(message:String):Void
 	{
 		var stamp:Float = Math.round((haxe.Timer.stamp() - startTime) * 100) / 100;
-		lines.push(stamp + ' ' + message);
-		while (lines.length > 10)
+		var first:Bool = true;
+		for (part in message.split('\n'))
+		{
+			if (part.length == 0)
+				continue;
+			lines.push(first ? (stamp + ' ' + part) : ('    ' + part));
+			first = false;
+		}
+		while (lines.length > 26)
 			lines.shift();
 		lastEvent = haxe.Timer.stamp();
 		trace(message);
@@ -53,7 +60,7 @@ class StateTrace
 		if (field == null)
 		{
 			field = new TextField();
-			field.defaultTextFormat = new TextFormat('_sans', 14, 0xFFFFFFFF);
+			field.defaultTextFormat = new TextFormat('_sans', 13, 0xFFFFFFFF);
 			field.background = true;
 			field.backgroundColor = 0xCC000000;
 			field.multiline = true;
