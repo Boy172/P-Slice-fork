@@ -7,6 +7,7 @@ import mikolka.vslice.components.PauseButtonSprites;
 import flixel.input.touch.FlxTouch;
 #end
 import mikolka.vslice.components.VSliceBoldText;
+import mikolka.funkin.utils.HapticUtil;
 import mikolka.vslice.freeplay.FreeplayState;
 import backend.WeekData;
 import backend.Highscore;
@@ -23,10 +24,13 @@ class PauseSubState extends MusicBeatSubstate
 	static inline var MUSIC_FINAL_VOLUME:Float = 0.75;
 	static inline var ENTRY_START_Y:Float = 150;
 	static inline var ENTRY_STEP:Float = 105;
-	static inline var ENTRY_TEXT_SCALE:Float = 1.25;
+	static inline var ENTRY_TEXT_SCALE:Float = 1;
 	static inline var ENTRY_BOTTOM_MARGIN:Float = 40;
 	static inline var META_LINE:Float = 32;
-	static inline var META_BOTTOM:Float = 26;
+	static inline var META_TOP_OFFSET:Float = 155;
+	static inline var META_PRACTICE_SHIFT:Float = 30;
+	static inline var CHARTER_FADE_DELAY:Float = 15;
+	static inline var CHARTER_FADE_DURATION:Float = 0.75;
 
 	var menuGroup:FlxTypedGroup<VSliceBoldText>;
 
@@ -52,6 +56,9 @@ class PauseSubState extends MusicBeatSubstate
 	var background:FlxSprite;
 	var metadata:FlxTypedGroup<FlxText>;
 	var metaSong:FlxText;
+	var metaArtist:FlxText;
+	var artistLine:String = 'Artist: Unknown';
+	var charterLine:String = 'Charter: Unknown';
 	var metaDifficulty:FlxText;
 	var metaDeaths:FlxText;
 	var metaPractice:FlxText;
@@ -61,6 +68,7 @@ class PauseSubState extends MusicBeatSubstate
 	var missingText:FlxText;
 
 	var dataFadeTimer:FlxTimer = new FlxTimer();
+	var hapticTimer:FlxTimer = new FlxTimer();
 	var baseX:Float = 150;
 	var inVid:Bool;
 
@@ -222,18 +230,42 @@ class PauseSubState extends MusicBeatSubstate
 		metadata = new FlxTypedGroup<FlxText>();
 		add(metadata);
 
-		var fieldWidth:Float = FlxG.width - Math.max(40, MobileScaleMode.gameCutoutSize.x);
+		var fieldWidth:Float = FlxG.width - Math.max(40, MobileScaleMode.gameNotchSize.x);
+
+		var songMeta = FreeplayMeta.getMeta(PlayState.SONG.song);
+		var artist:String = (songMeta.artist == null || songMeta.artist == '') ? 'Unknown' : songMeta.artist;
+		var charter:String = (songMeta.charter == null || songMeta.charter == '') ? 'Unknown' : songMeta.charter;
+		artistLine = 'Artist: ' + artist;
+		charterLine = 'Charter: ' + charter;
 
 		metaSong = makeMetaText(PlayState.SONG.song, fieldWidth);
 		while (metaSong.textField.textWidth > fieldWidth - 24 && metaSong.size > 16)
 			metaSong.size--;
 
+		metaArtist = makeMetaText(artistLine, fieldWidth);
 		metaDifficulty = makeMetaText(Language.getPhrase("pause_difficulty", "Difficulty: {1}", [CoolUtil.FUL(Difficulty.getString())]), fieldWidth);
 		metaDeaths = makeMetaText('', fieldWidth);
 		metaPractice = makeMetaText(Language.getPhrase("Practice Mode").toUpperCase(), fieldWidth);
 
 		updateMetadataText();
 		layoutMetadata(false);
+		startArtistFade(true);
+	}
+
+	function startArtistFade(toCharter:Bool):Void
+	{
+		FlxTween.tween(metaArtist, {alpha: 0}, CHARTER_FADE_DURATION, {
+			startDelay: CHARTER_FADE_DELAY,
+			ease: FlxEase.quartOut,
+			onComplete: function(_)
+			{
+				metaArtist.text = toCharter ? charterLine : artistLine;
+				FlxTween.tween(metaArtist, {alpha: 1}, CHARTER_FADE_DURATION, {
+					ease: FlxEase.quartOut,
+					onComplete: function(_) startArtistFade(!toCharter)
+				});
+			}
+		});
 	}
 
 	function updateMetadataText():Void
@@ -245,13 +277,13 @@ class PauseSubState extends MusicBeatSubstate
 
 	function layoutMetadata(animated:Bool):Void
 	{
-		var lines:Array<FlxText> = [for (text in metadata.members) if (text.visible) text];
-		var y:Float = FlxG.height - META_BOTTOM - META_LINE * lines.length;
-		for (text in lines)
+		var y:Float = FlxG.height - META_TOP_OFFSET - (metaPractice.visible ? META_PRACTICE_SHIFT : 0);
+		for (text in metadata.members)
 		{
-			FlxTween.cancelTweensOf(text);
+			FlxTween.cancelTweensOf(text, ['y']);
 			text.y = animated ? y - 5 : y;
-			if (animated) text.alpha = 1;
+			if (animated && text != metaArtist)
+				text.alpha = 1;
 			y += META_LINE;
 		}
 	}
@@ -261,12 +293,18 @@ class PauseSubState extends MusicBeatSubstate
 		FlxTween.tween(background, {alpha: 0.6}, 0.8, {ease: FlxEase.quartOut});
 
 		#if TOUCH_CONTROLS_ALLOWED
+		HapticUtil.vibrate(0, 0.05, 0.5);
 		pauseButton.animation.play('confirm');
 		pauseCircle.scale.set(PauseButtonSprites.CIRCLE_SCALE_X * 1.4, PauseButtonSprites.CIRCLE_SCALE_Y * 1.4);
 		pauseCircle.alpha = 0.4;
 		FlxTween.tween(pauseCircle.scale, {x: PauseButtonSprites.CIRCLE_SCALE_X * 0.8, y: PauseButtonSprites.CIRCLE_SCALE_Y * 0.8}, 0.4,
 			{ease: FlxEase.backInOut});
 		FlxTween.tween(pauseCircle, {alpha: 0}, 0.6, {ease: FlxEase.quartOut});
+
+		hapticTimer.start(0.2, function(_)
+		{
+			HapticUtil.vibrate(0, 0.01, 0.5);
+		});
 
 		dataFadeTimer.start(0.3, function(_)
 		{
@@ -408,6 +446,7 @@ class PauseSubState extends MusicBeatSubstate
 				if (hit != curSelected)
 				{
 					setSelection(hit);
+					HapticUtil.vibrate(0, 0.01, 0.5);
 					tapIndex = -1;
 				}
 				else
@@ -426,6 +465,7 @@ class PauseSubState extends MusicBeatSubstate
 				tapIndex = -1;
 				if (moved < 30 && hit == confirmed && confirmed == curSelected)
 				{
+					HapticUtil.vibrate(0, 0.05, 1);
 					onAccept(menuItems[curSelected]);
 					return;
 				}
@@ -618,6 +658,8 @@ class PauseSubState extends MusicBeatSubstate
 		controls.isInSubstate = false;
 		dataFadeTimer.cancel();
 		dataFadeTimer.destroy();
+		hapticTimer.cancel();
+		hapticTimer.destroy();
 		FlxTween.cancelTweensOf(pauseMusic);
 		FlxTween.cancelTweensOf(background);
 		#if TOUCH_CONTROLS_ALLOWED
