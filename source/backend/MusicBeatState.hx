@@ -103,7 +103,6 @@ class MusicBeatState extends FlxState
 	}
 	#end
 	var _psychCameraInitialized:Bool = false;
-	var _traceFirstUpdate:Bool = false;
 
 	public var variables:Map<String, Dynamic> = new Map<String, Dynamic>();
 	public static function getVariables()
@@ -111,8 +110,6 @@ class MusicBeatState extends FlxState
 
 	override function create() {
 		currentState = this;
-		StateTrace.init();
-		StateTrace.log('create ' + StateTrace.stateName(this));
 		var skip:Bool = FlxTransitionableState.skipNextTransOut;
 		// //? Should fix the funkin cursor for good
 		if(!(FlxG.mouse.cursor?.bitmapData is FunkinCursor)) FlxG.mouse.load(new FunkinCursor(0,0));
@@ -128,7 +125,6 @@ class MusicBeatState extends FlxState
 		}
 		FlxTransitionableState.skipNextTransOut = false;
 		timePassedOnState = 0;
-		StateTrace.log('created ' + StateTrace.stateName(this) + ' skipIn=' + skip);
 	}
 
 	public function initPsychCamera():PsychCamera
@@ -146,11 +142,6 @@ class MusicBeatState extends FlxState
 	{
 		//everyStep();
 		var oldStep:Int = curStep;
-		if(!_traceFirstUpdate)
-		{
-			_traceFirstUpdate = true;
-			StateTrace.log('update1 ' + StateTrace.stateName(this) + ' sub=' + StateTrace.stateName(subState) + ' dt=' + elapsed);
-		}
 		timePassedOnState += elapsed;
 
 		updateCurStep();
@@ -254,7 +245,6 @@ class MusicBeatState extends FlxState
 		if(nextState == null)
 			nextState = FlxG.state;
 
-		StateTrace.log('startTransition ' + StateTrace.stateName(FlxG.state) + ' -> ' + StateTrace.stateName(nextState) + ' sub=' + StateTrace.stateName(FlxG.state.subState));
 		FlxG.state.openSubState(new CustomFadeTransition(0.5, false));
 		if(nextState == FlxG.state)
 			CustomFadeTransition.finishCallback = function() FlxG.resetState();
