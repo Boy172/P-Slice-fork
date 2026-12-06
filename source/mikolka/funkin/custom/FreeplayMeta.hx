@@ -15,6 +15,8 @@ class FreeplayMetaJSON {
     public var albumId:String = "";
     public var altInstrumentalSongs:String = "";
     public var freeplayWeekName:String = "";
+    public var artist:String = "Unknown";
+    public var charter:String = "Unknown";
 }
 
 class FreeplayMeta {
