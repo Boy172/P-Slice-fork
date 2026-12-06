@@ -6,16 +6,16 @@
 
 	<app unless="PROFILE_BUILD || mobile" title="Friday Night Funkin': P-Slice Engine"
 		file="PSliceEngine" packageName="com.mikolka9144.pslice" package="com.mikolka9144.pslice"
-		main="Main" version="3.4.2" company="mikolka9144" />
+		main="Main" version="3.9.0" company="mikolka9144" />
 	<app if="PROFILE_BUILD" title="P-Slice Engine Profiling build" file="PSliceEngine"
 		packageName="com.mikolka9144.testPslice" package="com.mikolka9144.testPslice" main="Main"
-		version="3.4.2" company="mikolka9144" />
+		version="3.9.0" company="mikolka9144" />
 	<app if="mobile" unless="PROFILE_BUILD" title="P-Slice Engine" file="PSliceEngine"
 		packageName="com.mikolka9144.pslice" package="com.mikolka9144.pslice" main="Main"
-		version="3.4.2" company="mikolka9144" />
+		version="3.9.0" company="mikolka9144" />
 
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
-	<meta build-number="342" />
+	<meta build-number="390" />
 	<config type="android" gradle-version="8.13" gradle-plugin="8.8.0" ndkVersion="27.3"
 		minimum-sdk-version="26" target-sdk-version="35" />
 
