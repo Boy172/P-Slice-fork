@@ -20,7 +20,6 @@ class CustomFadeTransition extends FlxSubState {
 
 	override function create()
 	{
-		StateTrace.log('fade create in=' + isTransIn + ' cams=' + FlxG.cameras.list.length);
 		cameras = [FlxG.cameras.list[FlxG.cameras.list.length-1]];
 		var width:Int = Std.int(FlxG.width / Math.max(camera.zoom, 0.001));
 		var height:Int = Std.int(FlxG.height / Math.max(camera.zoom, 0.001));
@@ -52,7 +51,6 @@ class CustomFadeTransition extends FlxSubState {
 		waited += elapsed;
 		if(waited > duration * 3 + 1)
 		{
-			StateTrace.log('fade timeout in=' + isTransIn);
 			close();
 			return;
 		}
@@ -79,21 +77,12 @@ class CustomFadeTransition extends FlxSubState {
 	override function close():Void
 	{
 		super.close();
-		StateTrace.log('fade close in=' + isTransIn + ' cb=' + (finishCallback != null));
 
 		if(finishCallback != null)
 		{
 			var callback:Void->Void = finishCallback;
 			finishCallback = null;
-			try
-			{
-				callback();
-			}
-			catch(e:Dynamic)
-			{
-				StateTrace.log('callback ERROR ' + Std.string(e));
-				throw e;
-			}
+			callback();
 		}
 	}
 }
