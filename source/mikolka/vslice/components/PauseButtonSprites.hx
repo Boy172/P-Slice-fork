@@ -9,8 +9,7 @@ class PauseButtonSprites
 	public static inline var CIRCLE_SCALE_X:Float = 0.84;
 	public static inline var CIRCLE_SCALE_Y:Float = 0.8;
 	public static inline var CIRCLE_ALPHA:Float = 0.1;
-	public static inline var EDGE_OFFSET_X:Float = 8.8;
-	public static inline var EDGE_OFFSET_Y:Float = 8;
+	public static inline var EDGE_MARGIN:Float = 35;
 
 	public static function createButton():FlxSprite
 	{
@@ -24,7 +23,7 @@ class PauseButtonSprites
 		button.animation.play('idle');
 		button.scrollFactor.set();
 		button.antialiasing = ClientPrefs.data.antialiasing;
-		button.setPosition(FlxG.width - button.width + EDGE_OFFSET_X, -EDGE_OFFSET_Y);
+		button.setPosition((FlxG.width - button.width) - EDGE_MARGIN, EDGE_MARGIN);
 		return button;
 	}
 
