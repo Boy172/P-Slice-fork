@@ -34,8 +34,8 @@ class MainMenuState extends MusicBeatState
 	#else
 	public static var psychEngineVersion:String = '0.6.3';
 	#end
-	public static var pSliceVersion:String = '3.4.2';
-	public static var funkinVersion:String = '0.7.6';
+	public static var pSliceVersion:String = '3.9.0';
+	public static var funkinVersion:String = '0.8.7';
 
 	static var rememberedSelectedIndex:Int = 0;
 
