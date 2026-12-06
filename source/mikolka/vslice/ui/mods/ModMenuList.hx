@@ -20,6 +20,7 @@ class ModEntry
 	public var enabled:Bool;
 	public var startEnabled:Bool;
 	public var isBase:Bool = false;
+	public var settings:Array<Dynamic> = null;
 
 	public function new(folder:String, enabled:Bool)
 	{
@@ -35,6 +36,27 @@ class ModEntry
 			if (pack.description != null) desc = pack.description;
 			if (pack.iconFramerate != null) iconFps = pack.iconFramerate;
 			mustRestart = pack.restart == true;
+		}
+
+		loadSettings();
+	}
+
+	function loadSettings():Void
+	{
+		var path:String = Paths.mods('$folder/data/settings.json');
+		if (!NativeFileSystem.exists(path)) return;
+		try
+		{
+			var parsed:Dynamic = tjson.TJSON.parse(NativeFileSystem.getContent(path));
+			if (Std.isOfType(parsed, Array))
+			{
+				var list:Array<Dynamic> = parsed;
+				if (list.length > 0) settings = list;
+			}
+		}
+		catch (e:Dynamic)
+		{
+			trace('Could not read settings of $folder: $e');
 		}
 	}
 
@@ -100,6 +122,7 @@ class ModMenuItem extends FlxSpriteGroup
 	public static inline var WIDTH:Int = 326;
 	public static inline var ICON:Int = 96;
 	public static inline var TEXT_W:Int = 216;
+	public static inline var GEAR:Int = 40;
 
 	public var entry:ModEntry;
 	public var owner:ModMenuList;
@@ -114,6 +137,7 @@ class ModMenuItem extends FlxSpriteGroup
 
 	var clipCache:Array<Float> = [];
 	var bg:FlxSprite;
+	public var gear:FlxSprite;
 	var icon:FlxSprite;
 	var title:FlxText;
 	var desc:FlxText;
@@ -135,7 +159,10 @@ class ModMenuItem extends FlxSpriteGroup
 		var titleSize:Int = big ? 30 : 22;
 		var descSize:Int = big ? 20 : 14;
 
-		title = new FlxText(ICON + 8, 2, TEXT_W, ModMenuStyle.fit(entry.name, big ? 22 : 15), titleSize);
+		var hasGear:Bool = entry.settings != null;
+		var titleWidth:Int = hasGear ? TEXT_W - GEAR - 8 : TEXT_W;
+		var titleChars:Int = hasGear ? 11 : (big ? 22 : 15);
+		title = new FlxText(ICON + 8, 2, titleWidth, ModMenuStyle.fit(entry.name, titleChars), titleSize);
 		title.setFormat(ModMenuStyle.fontPath, titleSize, FlxColor.WHITE, LEFT);
 		title.wordWrap = false;
 		add(title);
@@ -145,6 +172,39 @@ class ModMenuItem extends FlxSpriteGroup
 		desc.fieldHeight = descSize * 2.5;
 		desc.alpha = 0.7;
 		add(desc);
+
+		if (hasGear) buildGear();
+	}
+
+	function buildGear():Void
+	{
+		gear = new FlxSprite(WIDTH - GEAR - 4, 0);
+		var atlas = Paths.getSparrowAtlas('vmods/settingsButton');
+		if (atlas != null)
+		{
+			gear.frames = atlas;
+			gear.animation.addByIndices('rest', 'gear', [0], '', 24, false);
+			gear.animation.addByPrefix('spin', 'gear', 24, false);
+			gear.animation.play('rest');
+			var s:Float = GEAR / 266;
+			gear.scale.set(s, s);
+			gear.updateHitbox();
+		}
+		else gear.makeGraphic(GEAR, GEAR, 0xFF777A96);
+		gear.antialiasing = ClientPrefs.data.antialiasing;
+		add(gear);
+	}
+
+	public function playGear():Void
+	{
+		if (gear != null && gear.animation.exists('spin')) gear.animation.play('spin', true);
+	}
+
+	public function gearHits(px:Float, py:Float):Bool
+	{
+		if (gear == null || !gear.visible) return false;
+		var pad:Float = 10;
+		return px >= gear.x - pad && px <= gear.x + gear.width + pad && py >= gear.y - pad && py <= gear.y + gear.height + pad;
 	}
 
 	function loadIcon():Void
@@ -325,6 +385,7 @@ class ModMenuItem extends FlxSpriteGroup
 
 		bg.alpha = bgAlpha * fade;
 		icon.alpha = fade;
+		if (gear != null) gear.alpha = fade;
 		title.alpha = fade;
 		desc.alpha = 0.7 * fade;
 	}
