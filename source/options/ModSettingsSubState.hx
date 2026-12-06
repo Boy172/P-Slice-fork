@@ -1,6 +1,5 @@
 package options;
 
-import states.ModsMenuState;
 import flixel.input.keyboard.FlxKey;
 import flixel.input.gamepad.FlxGamepadInputID;
 
@@ -189,7 +188,7 @@ class ModSettingsSubState extends BaseOptionsMenu
 	override public function close()
 	{
 		try {
-			var modPath:String = ModsMenuState.modsGroup.members[ModsMenuState.curSelectedMod].folder;
+			var modPath:String = folder;
 			var settingsPath:String = Paths.mods('$modPath/data/settings.json');
 			var settingsJson:Array<Dynamic> = Json.parse(NativeFileSystem.getContent(settingsPath));
 			for(option in settingsJson)
