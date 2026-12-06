@@ -175,13 +175,13 @@ class PsychUIBox extends FlxSpriteGroup
 
 	override function set_cameras(v:Array<FlxCamera>)
 	{
-		for (tab in tabs) tab.cameras = v;
+		if(tabs != null) for (tab in tabs) tab.cameras = v;
 		return super.set_cameras(v);
 	}
 
 	override function set_camera(v:FlxCamera)
 	{
-		for (tab in tabs) tab.camera = v;
+		if(tabs != null) for (tab in tabs) tab.camera = v;
 		return super.set_camera(v);
 	}
 			
