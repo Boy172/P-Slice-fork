@@ -64,7 +64,8 @@ class CrashHandler
 	private static function onUncaughtError(e:UncaughtErrorEvent):Void
 	{
 		var errorStack = CallStack.exceptionStack(true);
-		StateTrace.log('UNCAUGHT ' + Std.string(e.error));
+		var stackText:String = CallStack.toString(errorStack);
+		StateTrace.log('UNCAUGHT ' + Std.string(e.error) + '\n' + (stackText.length > 900 ? stackText.substr(0, 900) : stackText));
 
 		var now:Float = haxe.Timer.stamp();
 		crashCount = (now - lastCrashTime < 2) ? crashCount + 1 : 1;
