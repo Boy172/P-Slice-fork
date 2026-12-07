@@ -1,6 +1,7 @@
 package mikolka.funkin.custom.mobile;
 
 import flixel.FlxObject;
+import flixel.FlxState;
 import flixel.system.scaleModes.BaseScaleMode;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
@@ -98,6 +99,27 @@ class FullScreenScaleMode extends BaseScaleMode
    */
   public static var hasFakeCutouts:Bool = false;
 
+  /**
+   * Whether the current state is shown in plain 16:9, centered on the screen.
+   * Used for states which weren't adapted to the widescreen layout.
+   */
+  public static var legacyState:Bool = false;
+
+  /**
+   * Classes (or packages, ending with a dot) which are adapted to the widescreen layout.
+   * Every other state is shown centered in 16:9.
+   */
+  public static var wideStates:Array<String> = [
+    'mikolka.vslice.freeplay.',
+    'mikolka.vslice.ui.',
+    'mikolka.editors.',
+    'states.PlayState',
+    'states.LoadingState',
+    'states.InitState'
+  ];
+
+  @:noCompletion static var stateHooked:Bool = false;
+
   private static var active:Bool;
   @:noCompletion static var mustAwait:Bool = false;
   @:noCompletion static var awaitedSize:FlxPoint = FlxPoint.get(0, 0);
@@ -114,6 +136,12 @@ class FullScreenScaleMode extends BaseScaleMode
     super();
 
     instance = this;
+
+    if (!stateHooked)
+    {
+      stateHooked = true;
+      FlxG.signals.preStateCreate.add(onPreStateCreate);
+    }
 
     // Required so we can check on which axies is the game wide.
     if (FlxG.stage != null) updateGameSize(FlxG.stage.stageWidth, FlxG.stage.stageHeight);
@@ -311,7 +339,7 @@ class FullScreenScaleMode extends BaseScaleMode
     gameRatio = FlxG.width / FlxG.height;
     screenRatio = Width / Height;
     ratioAxis = screenRatio < gameRatio ? FlxAxes.Y : FlxAxes.X;
-    active = ratioAxis == X && enabled;
+    active = ratioAxis == X && enabled && !legacyState;
 
     logicalSize.set(Width, Height);
 
@@ -354,7 +382,7 @@ class FullScreenScaleMode extends BaseScaleMode
     {
       case FlxHorizontalAlign.LEFT: 0;
       case FlxHorizontalAlign.CENTER:
-        Math.ceil((finishingAwait && enabled) ? (deviceSize.x - gameSize.x) : (deviceSize.x - (gameSize.x #if desktop * (enabled ? scale.x : 1) #end)) * 0.5);
+        Math.ceil((finishingAwait && enabled && !legacyState) ? (deviceSize.x - gameSize.x) : (deviceSize.x - (gameSize.x #if desktop * (enabled ? scale.x : 1) #end)) * 0.5);
       case FlxHorizontalAlign.RIGHT: deviceSize.x - gameSize.x;
     }
   }
@@ -365,7 +393,7 @@ class FullScreenScaleMode extends BaseScaleMode
     {
       case FlxVerticalAlign.TOP: 0;
       case FlxVerticalAlign.CENTER:
-        Math.ceil((finishingAwait && enabled) ? (deviceSize.y - gameSize.y) : (deviceSize.y - (gameSize.y #if desktop * (enabled ? scale.y : 1) #end)) * 0.5);
+        Math.ceil((finishingAwait && enabled && !legacyState) ? (deviceSize.y - gameSize.y) : (deviceSize.y - (gameSize.y #if desktop * (enabled ? scale.y : 1) #end)) * 0.5);
       case FlxVerticalAlign.BOTTOM: deviceSize.y - gameSize.y;
     }
   }
@@ -492,6 +520,31 @@ class FullScreenScaleMode extends BaseScaleMode
     }
   }
 
+  private static function isWideState(state:FlxState):Bool
+  {
+    if (state == null) return true;
+    final name:String = Type.getClassName(Type.getClass(state));
+    for (entry in wideStates)
+    {
+      if (name == entry || (entry.charAt(entry.length - 1) == '.' && name.indexOf(entry) == 0)) return true;
+    }
+    return false;
+  }
+
+  private static function onPreStateCreate(state:FlxState):Void
+  {
+    final legacy:Bool = !isWideState(state);
+    if (legacy == legacyState) return;
+    legacyState = legacy;
+
+    if (instance == null || FlxG.stage == null || !enabled) return;
+
+    mustAwait = false;
+    instance.onMeasure(FlxG.stage.stageWidth, FlxG.stage.stageHeight);
+    FlxG.cameras.reset(new FlxCamera());
+    FlxG.signals.gameResized.dispatch(FlxG.stage.stageWidth, FlxG.stage.stageHeight);
+  }
+
   @:noCompletion
   private static function set_enabled(Value:Bool):Bool
   {
@@ -500,7 +553,7 @@ class FullScreenScaleMode extends BaseScaleMode
         || AndroidTools.isTablet()) #end)
     {
       enabled = Value;
-      active = Value;
+      active = Value && !legacyState;
     }
     else
     {
