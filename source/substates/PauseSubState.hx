@@ -6,6 +6,7 @@ import mikolka.vslice.components.SwipeValueInput;
 import mikolka.vslice.components.PauseButtonSprites;
 import flixel.input.touch.FlxTouch;
 #end
+import mikolka.vslice.components.PauseBoldText;
 import mikolka.vslice.components.VSliceBoldText;
 import mikolka.funkin.utils.HapticUtil;
 import mikolka.vslice.freeplay.FreeplayState;
@@ -728,7 +729,7 @@ class PauseSubState extends MusicBeatSubstate
 
 		for (num => str in menuItems)
 		{
-			var item:VSliceBoldText = new VSliceBoldText(baseX - 40, ENTRY_START_Y + step * num, Language.getPhrase('pause_$str', str), textScale);
+			var item:VSliceBoldText = new PauseBoldText(baseX - 40, ENTRY_START_Y + step * num, Language.getPhrase('pause_$str', str), textScale);
 			item.scrollFactor.set();
 			item.fitTo(maxWidth * (str == 'Skip Time' ? 0.5 : 1));
 			item.alpha = 0.6;
