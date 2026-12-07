@@ -27,6 +27,7 @@ class PauseSubState extends MusicBeatSubstate
 	static inline var ENTRY_STEP:Float = 105;
 	static inline var ENTRY_TEXT_SCALE:Float = 1;
 	static inline var ENTRY_BOTTOM_MARGIN:Float = 40;
+	static inline var SHOW_EXTRA_ENTRIES:Bool = false;
 	static inline var META_LINE:Float = 32;
 	static inline var META_TOP_OFFSET:Float = 155;
 	static inline var META_PRACTICE_SHIFT:Float = 30;
@@ -195,13 +196,15 @@ class PauseSubState extends MusicBeatSubstate
 			list.push('Skip Time');
 
 		#if TOUCH_CONTROLS_ALLOWED
-		list.push('Chart Editor');
+		if (SHOW_EXTRA_ENTRIES || PlayState.chartingMode)
+			list.push('Chart Editor');
 		#end
 		if (Difficulty.list.length > 1)
 			list.push('Change Difficulty');
 		if (!PlayState.chartingMode && !PlayState.instance.practiceMode)
 			list.push('Enable Practice Mode');
-		list.push('Options');
+		if (SHOW_EXTRA_ENTRIES || PlayState.chartingMode)
+			list.push('Options');
 		list.push('Exit to menu');
 		return list;
 	}
