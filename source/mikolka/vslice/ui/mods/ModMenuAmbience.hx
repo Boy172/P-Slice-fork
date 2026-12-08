@@ -93,6 +93,11 @@ class ModMenuAmbience
 	{
 		if (loop != null)
 		{
+			if (loop.fadeTween != null)
+			{
+				loop.fadeTween.cancel();
+				loop.fadeTween = null;
+			}
 			loop.stop();
 			loop.destroy();
 			loop = null;
