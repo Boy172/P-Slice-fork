@@ -193,65 +193,7 @@ class VSliceEvents extends BaseStage {
     }
 
     static function readData(event:String, value1:String, value2:String):Dynamic {
-        var raw:String = value1 == null ? '' : value1.trim();
-        if (raw.length > 0 && raw.charAt(0) == '{') {
-            try {
-                return Json.parse(raw);
-            } catch (e:Dynamic) {}
-        }
-        var raw2:String = value2 == null ? '' : value2.trim();
-        if (raw.length == 0 && raw2.length > 0 && raw2.charAt(0) == '{') {
-            try {
-                return Json.parse(raw2);
-            } catch (e:Dynamic) {}
-        }
-        var pairs:Dynamic = readPairs(value1, value2);
-        if (pairs != null) return pairs;
         return readLegacy(event, value1, value2);
-    }
-
-    static function readPairs(value1:String, value2:String):Dynamic {
-        var joined:String = (value1 == null ? '' : value1) + ';' + (value2 == null ? '' : value2);
-        var tokens:Array<String> = [];
-        for (chunk in joined.split(';'))
-            for (piece in chunk.split('|'))
-                for (part in piece.split(',')) {
-                    var t:String = part.trim();
-                    if (t.length > 0) tokens.push(t);
-                }
-        if (tokens.length == 0) return null;
-
-        var data:Dynamic = {};
-        for (token in tokens) {
-            var cut:Int = token.indexOf('=');
-            if (cut < 0) cut = token.indexOf(':');
-            if (cut <= 0) return null;
-            var key:String = token.substr(0, cut).trim().toLowerCase();
-            var val:String = token.substr(cut + 1).trim();
-            if (val.length == 0 || val.toUpperCase() == 'X') continue;
-            switch (key) {
-                case 'char' | 'character' | 'target' | 'who' | 'focus':
-                    Reflect.setField(data, 'char', val);
-                    Reflect.setField(data, 'target', val);
-                case 'x' | 'offsetx' | 'offset_x' | 'posx':
-                    Reflect.setField(data, 'x', val);
-                case 'y' | 'offsety' | 'offset_y' | 'posy':
-                    Reflect.setField(data, 'y', val);
-                case 'duration' | 'dur' | 'steps' | 'time':
-                    Reflect.setField(data, 'duration', val);
-                case 'ease' | 'tween':
-                    setEase(data, val);
-                case 'easedir' | 'dir' | 'direction':
-                    Reflect.setField(data, 'easeDir', val);
-                case 'zoom' | 'scale' | 'amount':
-                    Reflect.setField(data, 'zoom', val);
-                case 'scroll' | 'speed':
-                    Reflect.setField(data, 'scroll', val);
-                default:
-                    Reflect.setField(data, key, val);
-            }
-        }
-        return data;
     }
 
     static function charIndex(data:Dynamic, def:Int):Int {
