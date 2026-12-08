@@ -1219,6 +1219,11 @@ class ModSelectState extends MusicBeatState
 		FlxG.mouse.visible = false;
 		#end
 		if (ambience != null) ambience.stop();
+		if (FlxG.sound.music != null && FlxG.sound.music.fadeTween != null)
+		{
+			FlxG.sound.music.fadeTween.cancel();
+			FlxG.sound.music.fadeTween = null;
+		}
 	}
 
 	function cancel():Void
