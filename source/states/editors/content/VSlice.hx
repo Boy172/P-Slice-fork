@@ -357,7 +357,7 @@ class VSlice
 		var allowed:Array<String> = eventKeys.get(name);
 		if(allowed == null) return null;
 		for (key in Reflect.fields(value))
-			if(!allowed.contains(key) || !isSimple(Reflect.field(value, key))) return null;
+			if(!allowed.contains(key) || !isSimple(Reflect.field(value, key))) Reflect.deleteField(value, key);
 
 		switch(name)
 		{
@@ -419,7 +419,9 @@ class VSlice
 			for (key in keys)
 				if(!isSimple(Reflect.field(value, key))) simple = false;
 
-			if(fullDataEvents.contains(name) || !simple)
+			if(fullDataEvents.contains(name))
+				return [name, '', ''];
+			if(!simple)
 				return [name, haxe.Json.stringify(value), ''];
 
 			var texts:Array<String> = [for (key in keys) fieldText(value, key, '')];
@@ -524,14 +526,6 @@ class VSlice
 					return ['ZoomCamera', typedData(data)];
 				}
 			case 'FocusCamera' | 'ZoomCamera' | 'PlayAnimation' | 'ScrollSpeed' | 'SetHealthIcon':
-				if(first.startsWith('{'))
-				{
-					try
-					{
-						return [name, haxe.Json.parse(first)];
-					}
-					catch(e:Dynamic) {}
-				}
 				return [name, typedData(mikolka.stages.scripts.VSliceEvents.readLegacy(name, first, second))];
 			default:
 		}
