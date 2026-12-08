@@ -11,11 +11,8 @@ class StrumNote extends FlxSprite
 	public var rgbShader:RGBShaderReference;
 	public var resetAnim:Float = 0;
 	public var isHeld:Void->Bool = null;
-	var confirmHoldTimer:Float = -1;
-	var vsliceStrum:Bool = false;
-	var baseWidth:Float = 0;
-	var baseHeight:Float = 0;
-	static inline var CONFIRM_HOLD_TIME:Float = 0.15;
+	var holding:Bool = false;
+	var tapTimer:Float = -1;
 	private var noteData:Int = 0;
 	public var direction:Float = 90;
 	public var downScroll:Bool = false;
@@ -75,7 +72,6 @@ class StrumNote extends FlxSprite
 	{
 		var lastAnim:String = null;
 		if(animation.curAnim != null) lastAnim = animation.curAnim.name;
-		animation.remove('confirm-hold');
 
 		if(PlayState.isPixelStage)
 		{
@@ -114,19 +110,6 @@ class StrumNote extends FlxSprite
 		else
 		{
 			frames = Paths.getSparrowAtlas(texture);
-			vsliceStrum = false;
-			if(texture == Note.defaultNoteSkin)
-			{
-				var vsliceFrames:FlxAtlasFrames = Paths.getSparrowAtlas('noteStrumline');
-				if(vsliceFrames != null)
-				{
-					var merged:FlxAtlasFrames = new FlxAtlasFrames(frames.parent);
-					merged.addAtlas(cast frames, true);
-					merged.addAtlas(vsliceFrames, true);
-					frames = merged;
-					vsliceStrum = true;
-				}
-			}
 			animation.addByPrefix('green', 'arrowUP');
 			animation.addByPrefix('blue', 'arrowDOWN');
 			animation.addByPrefix('purple', 'arrowLEFT');
@@ -135,58 +118,27 @@ class StrumNote extends FlxSprite
 			antialiasing = ClientPrefs.data.antialiasing;
 			setGraphicSize(Std.int(width * 0.7));
 
-			if(vsliceStrum)
+			switch (Math.abs(noteData) % 4)
 			{
-				var dir:String = ['Left', 'Down', 'Up', 'Right'][Std.int(Math.abs(noteData) % 4)];
-				animation.addByPrefix('static', 'static' + dir, 24, false);
-				animation.addByPrefix('pressed', 'press' + dir, 24, false);
-				animation.addByPrefix('confirm', 'confirm' + dir, 24, false);
-				animation.addByPrefix('confirm-hold', 'confirmHold' + dir, 24, true);
-				scale.set(0.7, 0.7);
-			}
-			else
-			{
-				switch (Math.abs(noteData) % 4)
-				{
-					case 0:
-						animation.addByPrefix('static', 'arrowLEFT');
-						animation.addByPrefix('pressed', 'left press', 24, false);
-						animation.addByPrefix('confirm', 'left confirm', 24, false);
-						addHoldAnim('left');
-					case 1:
-						animation.addByPrefix('static', 'arrowDOWN');
-						animation.addByPrefix('pressed', 'down press', 24, false);
-						animation.addByPrefix('confirm', 'down confirm', 24, false);
-						addHoldAnim('down');
-					case 2:
-						animation.addByPrefix('static', 'arrowUP');
-						animation.addByPrefix('pressed', 'up press', 24, false);
-						animation.addByPrefix('confirm', 'up confirm', 24, false);
-						addHoldAnim('up');
-					case 3:
-						animation.addByPrefix('static', 'arrowRIGHT');
-						animation.addByPrefix('pressed', 'right press', 24, false);
-						animation.addByPrefix('confirm', 'right confirm', 24, false);
-						addHoldAnim('right');
-				}
+				case 0:
+					animation.addByPrefix('static', 'arrowLEFT');
+					animation.addByPrefix('pressed', 'left press', 24, false);
+					animation.addByPrefix('confirm', 'left confirm', 24, false);
+				case 1:
+					animation.addByPrefix('static', 'arrowDOWN');
+					animation.addByPrefix('pressed', 'down press', 24, false);
+					animation.addByPrefix('confirm', 'down confirm', 24, false);
+				case 2:
+					animation.addByPrefix('static', 'arrowUP');
+					animation.addByPrefix('pressed', 'up press', 24, false);
+					animation.addByPrefix('confirm', 'up confirm', 24, false);
+				case 3:
+					animation.addByPrefix('static', 'arrowRIGHT');
+					animation.addByPrefix('pressed', 'right press', 24, false);
+					animation.addByPrefix('confirm', 'right confirm', 24, false);
 			}
 		}
-		var confirmAnim = animation.getByName('confirm');
-		if(animation.getByName('confirm-hold') == null && confirmAnim != null && confirmAnim.frames.length > 0)
-			animation.add('confirm-hold', [confirmAnim.frames[confirmAnim.frames.length - 1]], 24, true);
 		updateHitbox();
-		if(vsliceStrum)
-		{
-			var staticAnim = animation.getByName('static');
-			if(staticAnim != null && staticAnim.frames.length > 0)
-			{
-				var staticFrame = frames.getByIndex(staticAnim.frames[0]);
-				baseWidth = staticFrame.frame.width * scale.x;
-				baseHeight = staticFrame.frame.height * scale.y;
-				width = baseWidth;
-				height = baseHeight;
-			}
-		}
 
 		if(lastAnim != null)
 		{
@@ -194,14 +146,9 @@ class StrumNote extends FlxSprite
 		}
 	}
 
-	function addHoldAnim(lower:String):Void
-	{
-		animation.addByPrefix('confirm-hold', lower + ' confirm hold', 24, true);
-	}
-
 	function onVSliceAnimFinished(name:String):Void
 	{
-		if(player == 1 && name == 'confirm') confirmHoldTimer = 0;
+		if(name == 'confirm' && holding) playAnim('confirm', true);
 	}
 
 	function currentAnimName():String
@@ -211,46 +158,37 @@ class StrumNote extends FlxSprite
 
 	public function vPlayStatic():Void
 	{
+		holding = false;
+		tapTimer = -1;
 		playAnim('static', true);
 	}
 
 	public function vPlayPress():Void
 	{
+		holding = false;
+		tapTimer = -1;
 		playAnim('pressed', true);
 	}
 
-	public function vPlayConfirm():Void
+	public function vPlayConfirm(?hasTail:Bool = false):Void
 	{
 		playAnim('confirm', true);
-		confirmHoldTimer = player == 1 ? -1 : 0;
+		holding = hasTail;
+		tapTimer = hasTail ? -1 : Conductor.crochet * 0.0005;
 	}
 
-	public function vHoldConfirm():Void
-	{
-		var current:String = currentAnimName();
-		if(current == 'confirm-hold') return;
-
-		if(current == 'confirm')
-		{
-			if(animation.curAnim.finished)
-			{
-				confirmHoldTimer = -1;
-				playAnim('confirm-hold');
-			}
-		}
-		else playAnim('confirm');
-	}
-
-	public function vNoteHit(sustain:Bool, time:Float):Void
+	public function vNoteHit(sustain:Bool, time:Float, ?hasTail:Bool = false):Void
 	{
 		if(sustain)
 		{
-			vHoldConfirm();
+			if(currentAnimName() != 'confirm') playAnim('confirm', true);
+			holding = true;
+			tapTimer = -1;
 			resetAnim = time;
 		}
 		else
 		{
-			vPlayConfirm();
+			vPlayConfirm(hasTail);
 			resetAnim = 0;
 		}
 	}
@@ -273,16 +211,20 @@ class StrumNote extends FlxSprite
 			resetAnim -= elapsed;
 			if(resetAnim <= 0) {
 				resetAnim = 0;
+				holding = false;
 				if(isHeld != null && isHeld()) vPlayPress();
 				else vPlayStatic();
 			}
 		}
 
-		if(confirmHoldTimer >= 0) {
-			confirmHoldTimer += elapsed;
-			if(confirmHoldTimer >= CONFIRM_HOLD_TIME) {
-				confirmHoldTimer = -1;
-				vPlayStatic();
+		if(tapTimer >= 0) {
+			tapTimer -= elapsed;
+			if(tapTimer < 0) {
+				tapTimer = -1;
+				if(currentAnimName() == 'confirm') {
+					if(isHeld != null && isHeld()) vPlayPress();
+					else vPlayStatic();
+				}
 			}
 		}
 
@@ -299,7 +241,7 @@ class StrumNote extends FlxSprite
 		if(useRGBShader)
 		{
 			var name:String = animation.curAnim != null ? animation.curAnim.name : 'static';
-			rgbShader.enabled = !vsliceStrum && name != 'static';
+			rgbShader.enabled = name != 'static';
 		}
 	}
 }
