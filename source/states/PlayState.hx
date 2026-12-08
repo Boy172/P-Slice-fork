@@ -4098,7 +4098,7 @@ function opponentNoteHit(note:Note):Void
 
 	if (opponentVocals.length <= 0)
 		vocals.volume = 1;
-	strumPlayAnim(true, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate, note.isSustainNote);
+	strumPlayAnim(true, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate, note.isSustainNote, note.tail.length > 0);
 	note.hitByOpponent = true;
 
 	stagesFunc(function(stage:BaseStage) stage.opponentNoteHit(note));
@@ -4187,11 +4187,11 @@ public function goodNoteHit(note:Note):Void
 			var spr = playerStrums.members[note.noteData];
 			if (spr != null)
 			{
-				spr.vNoteHit(note.isSustainNote, Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
+				spr.vNoteHit(note.isSustainNote, Conductor.stepCrochet * 1.25 / 1000 / playbackRate, note.tail.length > 0);
 			}
 		}
 		else
-			strumPlayAnim(false, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate, note.isSustainNote);
+			strumPlayAnim(false, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate, note.isSustainNote, note.tail.length > 0);
 		vocals.volume = 1;
 
 		if (!note.isSustainNote)
@@ -4661,7 +4661,7 @@ public function setOnHScript(variable:String, arg:Dynamic, exclusions:Array<Stri
 	#end
 }
 
-function strumPlayAnim(isDad:Bool, id:Int, time:Float, ?sustain:Bool = false)
+function strumPlayAnim(isDad:Bool, id:Int, time:Float, ?sustain:Bool = false, ?hasTail:Bool = false)
 {
 	var spr:StrumNote = null;
 	if (isDad)
@@ -4675,7 +4675,7 @@ function strumPlayAnim(isDad:Bool, id:Int, time:Float, ?sustain:Bool = false)
 
 	if (spr != null)
 	{
-		spr.vNoteHit(sustain, time);
+		spr.vNoteHit(sustain, time, hasTail);
 	}
 }
 
