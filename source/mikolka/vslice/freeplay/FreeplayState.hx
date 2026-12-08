@@ -1,5 +1,8 @@
 package mikolka.vslice.freeplay;
 
+import mikolka.vslice.freeplay.DifficultyDot.DotState;
+import mikolka.vslice.freeplay.DifficultyDot.DotType;
+
 import mikolka.vslice.freeplay.capsule.SongMenuItem;
 import mikolka.vslice.freeplay.capsule.SongCapsuleGroup;
 import mikolka.funkin.custom.mobile.MobileScaleMode;
@@ -152,6 +155,8 @@ class FreeplayState extends MusicBeatSubstate
 	 */
 	public static final DJ_POS_MULTI:Float = 0.44;
 
+	public static final DEFAULT_DOTS_GROUP_POS:Array<Int> = [260, 170];
+
 	/**
 	 * For positioning the songs list on wide displays.
 	 */
@@ -160,6 +165,9 @@ class FreeplayState extends MusicBeatSubstate
 	var songs:Array<Null<FreeplaySongData>> = [];
 
 	var diffIdsCurrent:Array<String> = [];
+	var diffIdsDots:Array<String> = [];
+	var difficultyDots:FlxTypedSpriteGroup<DifficultyDot>;
+	var jumpSongId:Null<String> = null;
 	// List of available difficulties for the total song list, without `-variation` at the end (no duplicates or nulls).
 	var diffIdsTotal:Array<String> = ['easy', "normal", "hard"]; // ? forcing this diff order
 
@@ -350,6 +358,7 @@ class FreeplayState extends MusicBeatSubstate
 		grpCapsules.onSongSelected.add(capsuleOnOpenDefault);
 		
 		grpDifficulties = new FlxTypedSpriteGroup<DifficultySprite>(-300, 80);
+		difficultyDots = new FlxTypedSpriteGroup<DifficultyDot>(DEFAULT_DOTS_GROUP_POS[0], DEFAULT_DOTS_GROUP_POS[1]);
 		letterSort = new LetterSort((CUTOUT_WIDTH * SONGS_POS_MULTI) + 400, 75);
 		grpSongs = new FlxTypedGroup<Alphabet>();
 		rankBg = new FunkinSprite(0, 0);
@@ -488,6 +497,7 @@ class FreeplayState extends MusicBeatSubstate
 
 		grpDifficulties = new FlxTypedSpriteGroup<DifficultySprite>(-300, 80);
 		add(grpDifficulties);
+		add(difficultyDots);
 
 		if(!VsliceOptions.LOW_QUALITY) add(backingImage);
 		// ? changed offset
@@ -521,6 +531,11 @@ class FreeplayState extends MusicBeatSubstate
 			grpDifficulties.add(diffSprite);
 		}
 		ModsHelper.loadModDir(VsliceOptions.LAST_MOD.mod_dir); // ? load stuff for this Char's mod
+
+		diffIdsCurrent = buildDifficultyCycle();
+		diffIdsDots = buildDotList();
+		for (i in 0...diffIdsDots.length)
+			difficultyDots.add(new DifficultyDot(diffIdsDots[i], i));
 
 		grpDifficulties.group.forEach(function(spr)
 		{
@@ -741,6 +756,9 @@ class FreeplayState extends MusicBeatSubstate
 			}
 			FlxTween.tween(grpDifficulties, {x: (CUTOUT_WIDTH * DJ_POS_MULTI) + 90}, 0.6, {ease: FlxEase.quartOut});
 
+			refreshDots(diffIdsDots.indexOf(currentDifficulty), diffIdsDots.indexOf(currentDifficulty));
+			fadeDots(true);
+
 			diffSelLeft.visible = true;
 			diffSelRight.visible = true;
 			letterSort.visible = true;
@@ -941,7 +959,8 @@ class FreeplayState extends MusicBeatSubstate
 		// Only now do we know that the filter is actually changing.
 
 		// If curSelected is 0, the result will be null and fall back to the rememberedSongId.
-		rememberedSongId = curCapsule?.songData?.songId ?? rememberedSongId;
+		rememberedSongId = jumpSongId ?? curCapsule?.songData?.songId ?? rememberedSongId;
+		jumpSongId = null;
 
 		currentFilter = filterStuff;
 
@@ -1979,6 +1998,7 @@ class FreeplayState extends MusicBeatSubstate
 			// FlxTween.color(pinkBack, 0.25, pinkBack.color, 0xFFFFD0D5, {ease: FlxEase.quadOut});
 			// FlxTween.color(backingImage, 0.33, 0xFFFFFFFF, 0xFF555555, {ease: FlxEase.quadOut});
 			backingCard?.disappear();
+			fadeDots(false);
 
 			#if TOUCH_CONTROLS_ALLOWED
 			touchPad.forEachAlive(function(button:TouchButton)
@@ -2107,6 +2127,9 @@ class FreeplayState extends MusicBeatSubstate
 
 		if (currentDifficultyIndex == -1)
 			currentDifficultyIndex = diffIdsCurrent.indexOf(Constants.DEFAULT_DIFFICULTY);
+		if (currentDifficultyIndex == -1)
+			currentDifficultyIndex = 0;
+		var prevDifficultyIndex:Int = diffIdsDots.indexOf(currentDifficulty);
 
 		currentDifficultyIndex += change;
 		if (currentDifficultyIndex < 0)
@@ -2128,7 +2151,16 @@ class FreeplayState extends MusicBeatSubstate
 		currentDifficulty = diffIdsCurrent[currentDifficultyIndex];
 
 		var daSong:Null<FreeplaySongData> = curCapsule.songData;
-		if (daSong != null)
+		var songLacksDifficulty:Bool = daSong != null && !daSong.songDifficulties.contains(currentDifficulty);
+		if (songLacksDifficulty)
+		{
+			var closest:Null<FreeplaySongData> = findClosestSong(currentDifficulty);
+			if (closest != null)
+				jumpSongId = closest.songId;
+			intendedScore = 0;
+			intendedCompletion = 0.0;
+		}
+		else if (daSong != null)
 		{
 			// ? changed how this loads score
 			daSong.currentDifficulty = currentDifficulty;
@@ -2156,6 +2188,8 @@ class FreeplayState extends MusicBeatSubstate
 		if (change != 0 || forceUpdateSongList)
 			updateCapsuleDifficulties();
 
+		refreshDots(diffIdsDots.indexOf(currentDifficulty), prevDifficultyIndex);
+
 		// Set the album graphic and play the animation if relevant.
 		var newAlbumId:Null<String> = daSong?.albumId;
 		if (albumRoll.albumId != newAlbumId)
@@ -2165,6 +2199,135 @@ class FreeplayState extends MusicBeatSubstate
 		}
 		// Set difficulty star count.
 		albumRoll.setDifficultyStars(daSong?.difficultyRating);
+	}
+
+	function buildDifficultyCycle():Array<String>
+	{
+		var cycle:Array<String> = [];
+		for (diffId in buildDotList())
+		{
+			for (song in songs)
+			{
+				if (song != null && song.songDifficulties.contains(diffId))
+				{
+					cycle.push(diffId);
+					break;
+				}
+			}
+		}
+		if (cycle.length == 0)
+			cycle = diffIdsTotal.copy();
+		return cycle;
+	}
+
+	function buildDotList():Array<String>
+	{
+		var list:Array<String> = [];
+		for (diffId in ['easy', 'normal', 'hard', 'erect', 'nightmare'])
+			list.push(diffId);
+		for (diffId in diffIdsTotal)
+			list.pushUnique(diffId);
+		return list;
+	}
+
+	function findClosestSong(diffId:String):Null<FreeplaySongData>
+	{
+		var base:Int = curSelected;
+		var best:Null<FreeplaySongData> = null;
+		var bestDistance:Int = 99999;
+		for (index => song in currentFilteredSongs)
+		{
+			if (song == null || !song.songDifficulties.contains(diffId))
+				continue;
+			var distance:Int = Std.int(Math.abs(index - base));
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				best = song;
+			}
+		}
+		if (best != null)
+			return best;
+
+		var all:Array<Null<FreeplaySongData>> = songs;
+		if (currentFilter != null)
+			all = sortSongs(songs, currentFilter);
+		var selectedSong:Null<FreeplaySongData> = curCapsule?.songData;
+		var baseIndex:Int = selectedSong == null ? 0 : all.indexOf(selectedSong);
+		for (index => song in all)
+		{
+			if (song == null || !song.songDifficulties.contains(diffId))
+				continue;
+			var distance:Int = Std.int(Math.abs(index - baseIndex));
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				best = song;
+			}
+		}
+		return best;
+	}
+
+	function fadeDots(fadeIn:Bool):Void
+	{
+		for (dot in difficultyDots.group.members)
+		{
+			if (dot == null)
+				continue;
+			if (fadeIn)
+				dot.fadeIn();
+			else
+				dot.fadeOut();
+		}
+	}
+
+	function refreshDots(index:Int, prevIndex:Int):Void
+	{
+		var members:Array<DifficultyDot> = difficultyDots.group.members;
+		var amount:Int = members.length;
+		var distance:Int = 30;
+		var groupOffset:Float = 14.7;
+		var shiftAmt:Float = (distance * amount) / 2;
+		var daSong:Null<FreeplaySongData> = curCapsule?.songData;
+		final maxDotsPerRow:Int = 8;
+
+		if (amount > maxDotsPerRow)
+			difficultyDots.x = DEFAULT_DOTS_GROUP_POS[0] - groupOffset * (maxDotsPerRow - 1);
+		else
+			difficultyDots.x = DEFAULT_DOTS_GROUP_POS[0] - groupOffset * (amount - 1);
+
+		var curRow:Int = 0;
+		var curDot:Int = 0;
+		for (i in 0...amount)
+		{
+			var dot:Null<DifficultyDot> = members[i];
+			if (dot == null)
+				continue;
+
+			var targetState:DotState = DESELECTED;
+			if (i == index)
+				targetState = SELECTED;
+			else if (i == prevIndex)
+				targetState = DESELECTING;
+
+			var targetType:DotType = (dot.difficultyId == 'erect' || dot.difficultyId == 'nightmare') ? ERECT : NORMAL;
+
+			dot.visible = true;
+			dot.x = (CUTOUT_WIDTH * DJ_POS_MULTI) + ((difficultyDots.x + (distance * curDot)) - shiftAmt);
+			dot.y = DEFAULT_DOTS_GROUP_POS[1] + distance * curRow;
+
+			curDot++;
+			if (curDot >= maxDotsPerRow)
+			{
+				curDot = 0;
+				curRow++;
+			}
+
+			if (daSong != null && !daSong.songDifficulties.contains(dot.difficultyId))
+				targetType = INACTIVE;
+
+			dot.updateState(targetType, targetState);
+		}
 	}
 
 	/**
@@ -2519,7 +2682,7 @@ class FreeplayState extends MusicBeatSubstate
 			// var songScore:Int = Highscore.getScore(daSongCapsule.songData.songId, diffId);
 			// intendedScore = songScore ?? 0;
 			// intendedCompletion = Highscore.getRating(daSongCapsule.songData.songId, diffId);
-			diffIdsCurrent = daSongCapsule.songData.songDifficulties;
+			diffIdsCurrent = buildDifficultyCycle();
 			rememberedSongId = daSongCapsule.songData.songId;
 			changeDiff();
 		}
@@ -2527,9 +2690,8 @@ class FreeplayState extends MusicBeatSubstate
 		{
 			intendedScore = 0;
 			intendedCompletion = 0.0;
-			diffIdsCurrent = diffIdsTotal;
+			diffIdsCurrent = buildDifficultyCycle();
 			rememberedSongId = null;
-			rememberedDifficulty = Constants.DEFAULT_DIFFICULTY;
 			albumRoll.albumId = null;
 		}
 		if (updateCardPosition)
