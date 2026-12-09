@@ -148,7 +148,11 @@ class StrumNote extends FlxSprite
 
 	function onVSliceAnimFinished(name:String):Void
 	{
-		if(name == 'confirm' && holding) playAnim('confirm', true);
+		if(name == 'confirm' && holding)
+		{
+			holding = false;
+			playAnim('confirm', true);
+		}
 	}
 
 	function currentAnimName():String
@@ -181,8 +185,11 @@ class StrumNote extends FlxSprite
 	{
 		if(sustain)
 		{
-			if(currentAnimName() != 'confirm') playAnim('confirm', true);
-			holding = true;
+			if(currentAnimName() != 'confirm')
+			{
+				playAnim('confirm', true);
+				holding = true;
+			}
 			tapTimer = -1;
 			resetAnim = time;
 		}
