@@ -1,0 +1,1246 @@
+package mikolka.vslice.ui.quickpanel;
+
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.math.FlxPoint;
+import flixel.text.FlxText;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
+import flixel.util.FlxColor;
+import mikolka.funkin.FunkinGroup;
+import flixel.math.FlxMath;
+import mikolka.funkin.FunkinSprite;
+import flixel.util.FlxTimer;
+import flixel.sound.FlxSound;
+import backend.Controls;
+import mikolka.vslice.freeplay.FreeplayState;
+import mikolka.vslice.ui.mods.ModSelectState;
+import mikolka.vslice.ui.title.TitleState;
+import mikolka.funkin.utils.PropertyAnimator;
+
+import mikolka.funkin.FunkinSound;
+
+import mikolka.funkin.utils.MathUtil;
+
+import flixel.FlxSubState;
+
+class PanelBlockerSubState extends FlxSubState
+{
+  public function new()
+  {
+    super();
+  }
+}
+
+enum PanelState
+{
+  CLOSED;
+  OPENING;
+  OPEN;
+}
+
+typedef QuickPanelButtonData =
+{
+
+  var text:Null<String>;
+
+  var callback:Null<Void->Void>;
+
+  var icon:Null<String>;
+
+  var disabled:Null<Bool>;
+
+  var description:Null<String>;
+}
+
+class QuickPanelGroup extends FunkinSpriteGroup
+{
+  static var shouldDecayTimer:Bool = true;
+  static var tabFadeTimer:Float = 0;
+  static final TAB_FADE_DELAY:Float = 3.0;
+  static final TAB_FADE_DURATION:Float = 1.5;
+  public static final TAB_MIN_ALPHA:Float = 0.25;
+
+  public var lock:Bool = false;
+
+  public var canPull:Bool = true;
+
+  public var rememberedVolume:Float = 1;
+
+  var quickPanelState:QuickPanelState;
+  var panelBoilTimer:Float = 0;
+  var controls(get, never):Controls;
+
+  inline function get_controls():Controls return Controls.instance;
+
+  var screenEdge:Float = 0;
+
+  static var TAB_BASE_X:Float = -467;
+
+  static final GRAB_THRESHOLD:Float = 15;
+
+  static final PANEL_BOIL_INTERVAL:Int = 4;
+  static final HINT_COLOR_NORMAL:FlxColor = 0xFFEEEEEE;
+  static final HINT_COLOR_DARK:FlxColor = 0xFFCCCCCC;
+
+  var moveTween:FlxTween;
+
+  public var curState:PanelState = CLOSED;
+
+  var curSelected:Int = 0;
+  var grpButtons:FunkinGroup<QuickPanelButton>;
+
+  public var currentButton(get, never):QuickPanelButton;
+
+  function get_currentButton():QuickPanelButton
+  {
+    if (grpButtons.children.length == 0) return null;
+    if (curSelected < 0 || curSelected >= grpButtons.children.length) return null;
+
+    return grpButtons.children[curSelected];
+  }
+
+  public static function stopMusic():Void
+  {
+    if (FlxG.sound.music != null)
+    {
+      if (FlxG.sound.music.fadeTween != null) FlxG.sound.music.fadeTween.cancel();
+      FlxG.sound.music.destroy();
+      FlxG.sound.music = null;
+    }
+  }
+
+  public static final defaultButtonData:Array<QuickPanelButtonData> = [
+    {
+      text: 'Exit',
+      callback: () ->
+      {
+        stopMusic();
+        MusicBeatState.switchState(new TitleState());
+      },
+      icon: 'back',
+      description: 'Return to the title screen.',
+      disabled: false
+    },
+    {
+      text: 'Mods',
+      callback: () ->
+      {
+        stopMusic();
+        MusicBeatState.switchState(new ModSelectState());
+      },
+      icon: 'mods',
+      description: 'Add, remove or install custom content for the game.',
+      disabled: false
+    },
+    {
+      text: 'Freeplay',
+      callback: () ->
+      {
+        QuickPanelPlugin.openFreeplay();
+      },
+      icon: 'freeplay',
+      description: 'Choose and play any song you\'ve previously unlocked.',
+      disabled: false
+    },
+    {
+      text: 'Online',
+      callback: () -> {},
+      icon: 'online',
+      description: 'Play against friends, or with people around the world.',
+      disabled: true
+    }
+  ];
+
+  var panel:FlxSprite;
+
+  var panelShader:QuickPanelShader;
+
+  var pullTabHitbox:FlxSprite;
+
+  public var pullTabVisual:QuickPanelPullTab;
+
+  var pullExtra:FlxSprite;
+
+  var pullHint:FlxText;
+
+  public var inactivityTimer:Float = 0;
+
+  var breatheTimer:Float = 0;
+  var hintBreathe:Bool = false;
+  var hintOpen:Bool = false;
+
+  var paScroll:PropertyAnimator;
+
+  var paColor:PropertyAnimator;
+
+  var paHint:PropertyAnimator;
+
+  var pullAmt:Float = 0;
+  var pullLerp:Float = 0;
+  var pullOffset:Float = 0;
+  var trackDist:Bool = false;
+  var touchDist:Float = 0;
+  var trackStartPos:FlxPoint = FlxPoint.get(0, 0);
+  var left:Bool = true;
+  var tickSound:FlxSound = new FlxSound();
+
+  public function repositionSide(_left:Bool = false)
+  {
+    left = _left;
+
+    screenEdge = left ? 0 : FlxG.width;
+    TAB_BASE_X = left ? 467 : -467;
+
+    pullTabVisual.localX = left ? 120 - pullTabVisual.width : -120;
+    pullTabHitbox.localX = left ? 145 - pullTabHitbox.width : -145;
+
+    panel.localX = left ? -panel.width : 0;
+    pullExtra.localX = left ? -(pullExtra.width + panel.width) + 5 : panel.width - 5;
+
+    panel.flipX = left;
+    pullTabVisual.flipX = left;
+
+    pullHint.localX = left ? 135 : -135 - pullHint.width;
+    pullHint.alignment = left ? LEFT : RIGHT;
+
+    repositionButtons();
+
+    if (FlxG.sound.music != null)
+    {
+      FlxG.sound.music.volume = rememberedVolume;
+    }
+
+    switch (curState)
+    {
+      case OPEN:
+        openPanel(true);
+      case CLOSED:
+        closePanel(true);
+      case OPENING:
+        closePanel(true);
+    }
+  }
+
+  public function new(_state:QuickPanelState)
+  {
+    super();
+
+    quickPanelState = _state;
+
+    pullExtra = new FlxSprite().makeGraphic(1, 1, 0xFF000000);
+    pullExtra.scrollFactor.set(0, 0);
+    pullExtra.scale.set(FlxG.width, FlxG.height);
+    pullExtra.updateHitbox();
+
+    pullExtra.localScale.x = FlxG.width;
+    pullExtra.localScale.y = FlxG.height;
+    pullExtra.localY = 0;
+    add(pullExtra);
+
+    panel = new FlxSprite();
+    panel.frames = Paths.getSparrowAtlas('quick-panel/panel-bg');
+    panel.animation.addByIndices('idle', 'thingidle instance 10', [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ], '', 12, true);
+    panel.animation.play('idle');
+    panel.updateHitbox();
+    panel.scrollFactor.set(0, 0);
+    panel.localY = 0;
+    panel.zIndex = 10;
+
+    pullTabVisual = new QuickPanelPullTab(0, 0, #if TOUCH_CONTROLS_ALLOWED false #else true #end);
+    pullTabVisual.localY = (FlxG.height / 2) - (pullTabVisual.height / 2);
+    pullTabVisual.playIdle(curState);
+    pullTabVisual.zIndex = 11;
+
+    pullHint = new FlxText(0, 0, 600, "you're not supposed to see this! if you do, i seriously messed up!", 30);
+    pullHint.setFormat(Paths.font('FunkinOptions.otf'), 38, HINT_COLOR_NORMAL, RIGHT);
+    pullHint.localY = (FlxG.height / 2) - (pullHint.height / 2);
+    pullHint.offset.y = 0;
+    pullHint.localAlpha = 0;
+    add(pullHint);
+
+    add(pullTabVisual);
+    add(panel);
+
+    panelShader = new QuickPanelShader();
+    panel.shader = panelShader;
+
+    panel.animation.onFrameChange.add(function(animName:String, frameNumber:Int, frameIndex:Int)
+    {
+      panelShader.updateFrameInfo(panel.frame);
+    });
+    panelShader.updateFrameInfo(panel.frame);
+
+    pullTabHitbox = new FlxSprite().makeGraphic(200, 280, 0xFFFF9191);
+    pullTabHitbox.scrollFactor.set(0, 0);
+    pullTabHitbox.localAlpha = 0;
+    pullTabHitbox.updateHitbox();
+    pullTabHitbox.zIndex = 200;
+    pullTabHitbox.localY = (FlxG.height / 2) - (pullTabHitbox.height / 2);
+    add(pullTabHitbox);
+
+    grpButtons = new FunkinGroup<QuickPanelButton>();
+    add(grpButtons);
+
+    grpButtons.zIndex = 12;
+
+    tickSound.loadEmbedded(Paths.sound('quick-panel/tab-pull'));
+    tickSound.volume = 1;
+
+    FlxG.sound.defaultSoundGroup.add(tickSound);
+    FlxG.sound.list.add(tickSound);
+
+    setupAnims();
+
+    populateButtons();
+
+    changeSelection();
+
+    repositionSide(left);
+
+    refresh();
+  }
+
+  function handleTabFade(elapsed:Float):Void
+  {
+    #if TOUCH_CONTROLS_ALLOWED
+    if (trackDist)
+    {
+      tabFadeTimer = 0;
+      pullTabVisual.alpha = 1.0;
+      return;
+    }
+    #end
+
+    if (curState != CLOSED || hintOpen) return;
+
+    tabFadeTimer += elapsed;
+
+    var fadeStart:Float = TAB_FADE_DELAY;
+    var fadeEnd:Float = TAB_FADE_DELAY + TAB_FADE_DURATION;
+
+    if (tabFadeTimer < fadeStart)
+    {
+      pullTabVisual.alpha = 1.0;
+    }
+    else if (tabFadeTimer < fadeEnd)
+    {
+      pullTabVisual.alpha = FlxMath.lerp(1.0, TAB_MIN_ALPHA, (tabFadeTimer - fadeStart) / TAB_FADE_DURATION);
+    }
+    else
+    {
+      pullTabVisual.alpha = TAB_MIN_ALPHA;
+    }
+  }
+
+  function resetTabFade():Void
+  {
+    tabFadeTimer = 0;
+    FlxTween.cancelTweensOf(pullTabVisual);
+    FlxTween.tween(pullTabVisual, {
+      alpha: 1.0
+    }, 0.3, {
+      ease: FlxEase.expoOut
+    });
+  }
+
+  public function fadeTab(targetAlpha:Float, duration:Float = 0.3):Void
+  {
+    FlxTween.cancelTweensOf(pullTabVisual);
+    FlxTween.tween(pullTabVisual, {
+      alpha: targetAlpha
+    }, duration, {
+      ease: FlxEase.expoOut
+    });
+  }
+
+  public function setupAnims()
+  {
+    paHint = new PropertyAnimator(pullHint);
+
+    paHint.addAnimationByName('slideLeft', 30);
+
+    paHint.addProperty('slideLeft', 'offset.x', [
+      -10,
+      -10,
+      -5,
+      -5,
+      -2,
+      -2,
+      -1,
+      -1,
+      -0.05,
+      -0.05,
+      -0,
+      -0
+    ]);
+
+    paHint.addProperty('slideLeft', 'localAlpha', [
+      0.0,
+      0.0,
+      0.5,
+      0.5,
+      0.7,
+      0.7,
+      0.9,
+      0.9,
+      0.95,
+      0.95,
+      1.0,
+      1.0
+    ]);
+
+    paHint.addAnimationByName('slideRight', 30);
+
+    paHint.addProperty('slideRight', 'offset.x', [
+      10,
+      10,
+      5,
+      5,
+      2,
+      2,
+      1,
+      1,
+      0.05,
+      0.05,
+      0,
+      0
+    ]);
+
+    paHint.addProperty('slideRight', 'localAlpha', [
+      0.0,
+      0.0,
+      0.5,
+      0.5,
+      0.7,
+      0.7,
+      0.9,
+      0.9,
+      0.95,
+      0.95,
+      1.0,
+      1.0
+    ]);
+
+    paHint.addAnimationByName('disappear', 30);
+
+    paHint.addProperty('disappear', 'localAlpha', [
+      1.0,
+      1.0,
+      0.95,
+      0.95,
+      0.9,
+      0.9,
+      0.7,
+      0.7,
+      0.5,
+      0.5,
+      0.0,
+      0.0
+    ]);
+
+    paHint.addAnimationByName('breathe', 12, true);
+
+    paHint.addProperty('breathe', 'localAlpha', [
+      0.6,
+      0.6,
+      0.65,
+      0.65,
+      0.7,
+      0.7,
+      0.9,
+      0.9,
+      0.95,
+      0.95,
+      1.0,
+      1.0,
+      0.95,
+      0.95,
+      0.9,
+      0.9,
+      0.7,
+      0.7,
+      0.65,
+      0.65,
+      0.6,
+      0.6
+    ]);
+
+    paHint.setDefaultProperties();
+
+    paScroll = new PropertyAnimator(panelShader);
+
+    paScroll.addAnimationByName('bumpUp', 30);
+
+    paScroll.addProperty('bumpUp', 'dirExtra', [
+      -0.2,
+      -0.2,
+      -0.03,
+      -0.03,
+      -0.01,
+      -0.01,
+      0
+    ]);
+
+    paScroll.addProperty('bumpUp', 'fatExtra', [
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      -0.25,
+      -0.25,
+      -0.05,
+      -0.05,
+      0
+    ]);
+
+    paScroll.addAnimationByName('bumpDown', 30);
+
+    paScroll.addProperty('bumpDown', 'dirExtra', [
+      0.2,
+      0.2,
+      0.03,
+      0.03,
+      0.01,
+      0.01,
+      0
+    ]);
+
+    paScroll.addProperty('bumpDown', 'fatExtra', [
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      -0.25,
+      -0.25,
+      -0.05,
+      -0.05,
+      0
+    ]);
+
+    paScroll.addAnimationByName('bumpNeutral', 30);
+
+    paScroll.addProperty('bumpNeutral', 'fatExtra', [
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      -0.25,
+      -0.25,
+      -0.05,
+      -0.05,
+      0
+    ]);
+
+    paScroll.addAnimationByName('accept', 24);
+
+    paScroll.addProperty('accept', 'fatExtra', [
+      1.05,
+      1.05,
+      1.1,
+      1.1,
+      1,
+      1,
+      -0.05,
+      -0.05,
+      -0.05,
+      -0.05,
+      0
+    ]);
+
+    paScroll.addProperty('accept', 'sliceColor', [
+      0xFFFF596A,
+      0xFFFF596A,
+      0xffF3E63A,
+      0xffF3E63A,
+      0xFFFF596A,
+      0xFFFF596A,
+      0xffF3E63A,
+      0xffF3E63A,
+      0xFFFF596A,
+      0xFFFF596A,
+      0xffF3E63A
+    ]);
+
+    paScroll.addAnimationByName('deny', 30);
+
+    paScroll.addProperty('deny', 'sliceColor', [0xFF7C6969, 0xFF7C6969, 0xff6f6969, 0xff6f6969]);
+
+    paScroll.addProperty('deny', 'dirExtra', [
+      0.2,
+      0.2,
+      -0.2,
+      -0.2,
+      0.1,
+      0.1,
+      -0.1,
+      -0.1,
+      0
+    ]);
+
+    paScroll.setDefaultProperties();
+
+    paColor = new PropertyAnimator(panelShader);
+
+    paColor.addAnimationByName('breathe', 12, true);
+
+    paColor.addProperty('breathe', 'sliceLerp', [
+      0.0,
+      0.0,
+      0.1,
+      0.1,
+      0.2,
+      0.2,
+      0.5,
+      0.5,
+      0.8,
+      0.8,
+      0.9,
+      0.9,
+      1.0,
+      1.0,
+      0.9,
+      0.9,
+      0.8,
+      0.8,
+      0.5,
+      0.5,
+      0.2,
+      0.2,
+      0.1,
+      0.1
+    ]);
+
+    paColor.setDefaultProperties();
+
+    paColor.playAnimation('breathe');
+  }
+
+  function populateButtons()
+  {
+    var index:Int = 0;
+    for (button in defaultButtonData)
+    {
+      var buttonToCreate:QuickPanelButton = new QuickPanelButton(button);
+
+      grpButtons.add(buttonToCreate);
+
+      buttonToCreate.panelGroup = this;
+      buttonToCreate.curIndex = index;
+
+      index += 1;
+    }
+  }
+
+  function repositionButtons()
+  {
+    var padding:Float = 20;
+
+    var angleRange:Float = 5;
+    var angleStep:Float = (angleRange * 2) / (grpButtons.size - 1);
+
+    var angleDistance:Float = 20;
+
+    var fullHeight = (QuickPanelButton.ITEM_HEIGHT * grpButtons.size) + (padding * (grpButtons.size - 1));
+    var startOffset = (FlxG.height / 2) - (fullHeight / 2);
+
+    for (blah => button in grpButtons.children)
+    {
+      var targetAngle = angleRange - (angleStep * blah);
+      var dist = Math.abs(Math.cos(targetAngle) * angleDistance);
+      var baseX = left ? -panel.width + 58 : 98;
+
+      button.localX = left ? baseX + dist : baseX - dist;
+      button.localY = startOffset + ((QuickPanelButton.ITEM_HEIGHT + padding) * blah);
+
+      button.localAngle = left ? -targetAngle : targetAngle;
+
+      blah += 1;
+
+      button.repositionSide(left);
+    }
+  }
+
+  function disableButtons()
+  {
+    for (index => button in grpButtons.children)
+    {
+      button.selected = false;
+    }
+
+    panelShader.sliceVisible = false;
+  }
+
+  function enableButtons()
+  {
+    panelShader.sliceVisible = true;
+
+    changeSelection();
+  }
+
+  function setTabOrder(top:Bool = false)
+  {
+    panel.zIndex = top ? 10 : 11;
+    pullTabVisual.zIndex = top ? 11 : 10;
+    refresh();
+  }
+
+  function grabPanel():Void
+  {
+    if (curState == OPEN)
+    {
+      pullLerp = left ? screenEdge - TAB_BASE_X : screenEdge + TAB_BASE_X;
+    }
+    else
+    {
+      pullLerp = screenEdge;
+    }
+
+    setTabOrder(true);
+    pullTabVisual.grab(curState);
+
+    disableButtons();
+
+    curState = OPENING;
+  }
+
+  var blockerSubState:Null<PanelBlockerSubState> = null;
+
+  function openBlocker():Void
+  {
+    if (blockerSubState != null) return;
+    FlxG.state.persistentDraw = true;
+    FlxG.state.persistentUpdate = false;
+    blockerSubState = new PanelBlockerSubState();
+    if (FlxG.state.subState != null)
+    {
+      FlxG.state.subState.persistentDraw = true;
+      FlxG.state.subState.persistentUpdate = false;
+      FlxG.state.subState.openSubState(blockerSubState);
+
+      if (FlxG.state.subState.subState != null) trace(
+        "WARNING: QuickPanelGroup is opening a blocker substate while another substate is already open. This may cause issues."
+      );
+    }
+    else
+      FlxG.state.openSubState(blockerSubState);
+  }
+
+  public function releaseBlocker():Void
+  {
+    closeBlocker();
+  }
+
+  function closeBlocker():Void
+  {
+    if (blockerSubState == null) return;
+    FlxG.state.persistentUpdate = true;
+    blockerSubState.close();
+    if (FlxG.state.subState != null) FlxG.state.subState.persistentUpdate = true;
+    blockerSubState = null;
+  }
+
+  function openPanel(instant:Bool = false):Void
+  {
+    curState = OPEN;
+    openBlocker();
+    rememberedVolume = FlxG.sound.music?.volume;
+
+    if (FlxG.sound.music != null)
+    {
+      FlxG.sound.music.volume = rememberedVolume * 0.2;
+    }
+
+    if (moveTween != null) moveTween.cancel();
+
+    if (instant)
+    {
+      this.x = screenEdge + TAB_BASE_X;
+    }
+    else
+    {
+      moveTween = FlxTween.tween(this, {
+        x: screenEdge + TAB_BASE_X
+      }, 0.4, {
+        ease: FlxEase.expoOut
+      });
+    }
+
+    setTabOrder(true);
+    pullTabVisual.release(curState);
+
+    enableButtons();
+
+    quickPanelState.fadeScreen();
+  }
+
+  function closePanel(instant:Bool = false):Void
+  {
+    curState = CLOSED;
+    closeBlocker();
+
+    if (FlxG.sound.music != null)
+    {
+      FlxG.sound.music.volume = rememberedVolume;
+    }
+
+    if (moveTween != null) moveTween.cancel();
+
+    if (instant)
+    {
+      this.x = screenEdge;
+    }
+    else
+    {
+      moveTween = FlxTween.tween(this, {
+        x: screenEdge
+      }, 0.4, {
+        ease: FlxEase.expoOut
+      });
+    }
+
+    setTabOrder(true);
+
+    pullTabVisual.playIdle(curState);
+
+    disableButtons();
+
+    quickPanelState.fadeScreen(true);
+  }
+
+  function resolveHint(panelOpen:Bool):String
+  {
+    var action:String = 'PULL';
+
+    action = #if TOUCH_CONTROLS_ALLOWED canPull ? 'PULL' : 'TAP' #else 'TAB' #end;
+
+    if (panelOpen)
+    {
+      return '($action) to close quick menu';
+    }
+    else
+    {
+      return '($action) to open quick menu';
+    }
+  }
+
+  function handleHint(elapsed:Float):Void
+  {
+    if (inactivityTimer > 0 && shouldDecayTimer)
+    {
+      inactivityTimer -= elapsed;
+    }
+
+    if (FlxG.keys.pressed.ANY || TouchUtil.touch != null && TouchUtil.touch.pressed)
+    {
+      inactivityTimer = 45;
+
+      if (hintOpen)
+      {
+        hintOpen = false;
+        hintBreathe = false;
+        paHint.playAnimation('disappear');
+      }
+
+      pullHint.color = HINT_COLOR_NORMAL;
+    }
+
+    if (inactivityTimer < 0 && !hintOpen)
+    {
+      shouldDecayTimer = false;
+      hintOpen = true;
+      resetTabFade();
+      pullHint.text = resolveHint(curState == OPEN);
+      paHint.playAnimation(left ? 'slideRight' : 'slideLeft');
+
+      breatheTimer = 0;
+
+      paHint.onFinish = function()
+      {
+        hintBreathe = true;
+      };
+
+      pullHint.color = HINT_COLOR_NORMAL;
+    }
+
+    if (curState == CLOSED)
+    {
+      var targetAlpha = hintOpen ? 0.6 : 0;
+
+      quickPanelState.bg.alpha = MathUtil.smoothLerp(quickPanelState.bg.alpha, targetAlpha, elapsed, 1);
+    }
+  }
+
+  var soundDist:Float = 0;
+  var prevDist:Float = 0;
+  var soundDelay:Float = 0;
+
+  function handleState(elapsed:Float):Void
+  {
+    if (TouchUtil.justReleased) trackDist = false;
+    if (trackDist)
+    {
+      soundDelay -= elapsed;
+
+      touchDist = trackStartPos.dist(FlxPoint.get(TouchUtil.touch.x, trackStartPos.y));
+
+      var moveDelta = Math.abs(prevDist - touchDist);
+
+      soundDist += moveDelta;
+
+      prevDist = touchDist;
+    }
+
+    switch (curState)
+    {
+      case CLOSED:
+        if (FlxG.keys.justPressed.TAB)
+        {
+          resetTabFade();
+          openPanel();
+          FunkinSound.playOnce('quick-panel/open-tab-click');
+          return;
+        }
+
+        #if TOUCH_CONTROLS_ALLOWED
+        if (TouchUtil.justPressed && TouchUtil.overlaps(pullTabHitbox))
+        {
+          touchDist = 0;
+          trackStartPos.set(TouchUtil.touch.x, TouchUtil.touch.y);
+          pullOffset = TouchUtil.touch.x - this.x;
+          trackDist = true;
+
+          setTabOrder(false);
+          pullTabVisual.press(curState);
+
+          FunkinSound.playOnce('quick-panel/tab-press');
+        }
+
+        if (trackDist && touchDist > GRAB_THRESHOLD && canPull)
+        {
+          grabPanel();
+          FunkinSound.playOnce('quick-panel/tab-release-pull');
+          return;
+        }
+
+        if (!canPull && trackDist && !TouchUtil.overlaps(pullTabHitbox))
+        {
+          trackDist = false;
+          setTabOrder(true);
+          pullTabVisual.release(curState);
+        }
+
+        if (TouchUtil.justReleased && TouchUtil.overlaps(pullTabHitbox))
+        {
+          openPanel();
+          FunkinSound.playOnce('quick-panel/open-tab-click');
+        }
+        #end
+
+      case OPENING:
+        if (left)
+        {
+          pullAmt = -(TouchUtil.touch.x - screenEdge) + pullOffset;
+        }
+        else
+        {
+          pullAmt = (TouchUtil.touch.x - screenEdge) - pullOffset;
+        }
+
+        var dist = left ? -TAB_BASE_X : TAB_BASE_X;
+
+        var extraPull = pullAmt * 0.1;
+
+        pullAmt = dist * FlxEase.sineOut(Math.min(pullAmt / dist, 1.0));
+        pullAmt += extraPull;
+
+        if (pullAmt > 0) pullAmt = 0;
+
+        pullLerp = MathUtil.smoothLerp(pullLerp, screenEdge + pullAmt, elapsed, 0.1);
+        quickPanelState.bg.alpha = MathUtil.smoothLerp(quickPanelState.bg.alpha, FlxMath.lerp(0, 0.6, Math.min(pullAmt / dist, 1.0)), elapsed, 0.1);
+
+        this.x = left ? -pullLerp : pullLerp;
+
+        if (soundDist > 40 && soundDelay < 0)
+        {
+          soundDist = 0;
+          soundDelay = 0.08;
+
+          tickSound.pitch = FlxMath.lerp(0.8, 1.25, Math.min(pullAmt / dist, 1.0));
+
+          tickSound.pan = FlxMath.lerp(left ? -0.5 : 0.5, 0, Math.min(pullAmt / dist, 1.0));
+
+          tickSound.play(true);
+        }
+
+        if (TouchUtil.justReleased)
+        {
+          if (moveTween != null) moveTween.cancel();
+
+          if (pullAmt < dist * 0.55)
+          {
+            openPanel();
+            FunkinSound.playOnce('quick-panel/open-tab-soft');
+          }
+          else
+          {
+            closePanel();
+            FunkinSound.playOnce('quick-panel/close-tab-soft');
+          }
+        }
+      case OPEN:
+        if (FlxG.keys.justPressed.TAB)
+        {
+          resetTabFade();
+          closePanel();
+          FunkinSound.playOnce('quick-panel/close-tab-click');
+          return;
+        }
+
+        #if TOUCH_CONTROLS_ALLOWED
+        if (TouchUtil.justPressed && TouchUtil.overlaps(pullTabHitbox))
+        {
+          touchDist = 0;
+          trackStartPos.set(TouchUtil.touch.x, TouchUtil.touch.y);
+          pullOffset = TouchUtil.touch.x - this.x;
+          trackDist = true;
+
+          setTabOrder(false);
+          pullTabVisual.press(curState);
+
+          FunkinSound.playOnce('quick-panel/tab-press');
+        }
+
+        if (trackDist && touchDist > GRAB_THRESHOLD && canPull)
+        {
+          grabPanel();
+          FunkinSound.playOnce('quick-panel/tab-release-pull');
+          return;
+        }
+
+        if (!canPull && trackDist && !TouchUtil.overlaps(pullTabHitbox))
+        {
+          trackDist = false;
+          setTabOrder(true);
+          pullTabVisual.release(curState);
+        }
+
+        if (TouchUtil.justReleased && TouchUtil.overlaps(pullTabHitbox))
+        {
+          closePanel();
+          FunkinSound.playOnce('quick-panel/close-tab-click');
+          return;
+        }
+
+        if (TouchUtil.justPressed && !(TouchUtil.overlaps(pullTabHitbox) || TouchUtil.overlaps(panel)))
+        {
+          closePanel();
+          FunkinSound.playOnce('quick-panel/close-tab-click');
+          return;
+        }
+        #end
+
+      default:
+    }
+  }
+
+  var spamTimer:Float = 0;
+  var spamming:Bool = false;
+
+  public override function update(elapsed:Float):Void
+  {
+    super.update(elapsed);
+
+    panelBoilTimer -= elapsed;
+
+    if (PANEL_BOIL_INTERVAL <= 0)
+    {
+      panelBoilTimer = PANEL_BOIL_INTERVAL / 24;
+      panelShader.updateBoil();
+    }
+
+    handleHint(elapsed);
+    handleTabFade(elapsed);
+    handleState(elapsed);
+
+    if (hintBreathe)
+    {
+      breatheTimer += elapsed;
+      pullHint.color = FlxColor.interpolate(HINT_COLOR_DARK, HINT_COLOR_NORMAL, (Math.cos(breatheTimer * 2) / 2) + 0.5);
+    }
+
+    if (lock || curState != OPEN) return;
+
+    final upP:Bool = controls.UI_UP_P;
+    final downP:Bool = controls.UI_DOWN_P;
+
+    if (controls.ACCEPT)
+    {
+      clickSelected();
+    }
+
+    if (upP || downP)
+    {
+      if (spamming)
+      {
+        if (spamTimer >= 0.12)
+        {
+          spamTimer = 0;
+          changeSelection(upP ? -1 : 1);
+        }
+      }
+      else if (spamTimer >= 0.4)
+      {
+        spamming = true;
+      }
+      else if (spamTimer <= 0)
+      {
+        changeSelection(upP ? -1 : 1);
+      }
+
+      spamTimer += elapsed;
+    }
+    else
+    {
+      spamming = false;
+      spamTimer = 0;
+    }
+  }
+
+  public function changeSelection(change:Int = 0, ?overrideSelection:Bool = false):Void
+  {
+    if (curState != OPEN) return;
+
+    panelShader.doLerp = true;
+
+    var prevSelected = curSelected;
+    var amount = grpButtons.countLiving();
+
+    if (overrideSelection)
+    {
+      curSelected = change;
+      FunkinSound.playOnce('quick-panel/menu-scroll');
+    }
+    else
+    {
+      if (change != 0) FunkinSound.playOnce('quick-panel/menu-scroll');
+
+      curSelected = FlxMath.wrap(curSelected + change, 0, amount - 1);
+    }
+
+    for (index => button in grpButtons.children)
+    {
+      button.selected = index == curSelected;
+
+      index += 1;
+    }
+
+    var angleRange:Float = 4.45;
+    var angleStep:Float = (angleRange * 2) / (grpButtons.size - 1);
+    var targetAngle = -90 + (angleRange - (angleStep * curSelected));
+
+    panelShader.dir = targetAngle;
+
+    quickPanelState.updateDescription(currentButton.data.description ?? 'bruh');
+
+    if (currentButton.data.disabled)
+    {
+      panelShader.sliceColorStart = QuickPanelShader.START_COLOR_DISABLED;
+      panelShader.sliceColorEnd = QuickPanelShader.END_COLOR_DISABLED;
+    }
+    else
+    {
+      panelShader.sliceColorStart = QuickPanelShader.START_COLOR_NORMAL;
+      panelShader.sliceColorEnd = QuickPanelShader.END_COLOR_NORMAL;
+    }
+
+    if (overrideSelection)
+    {
+      if (change == prevSelected)
+      {
+        clickSelected();
+      }
+      else
+      {
+        paScroll.playAnimation(prevSelected > change ? 'bumpUp' : 'bumpDown');
+      }
+    }
+    else
+    {
+      if (prevSelected == curSelected)
+      {
+        paScroll.playAnimation('bumpNeutral');
+      }
+      else
+      {
+        paScroll.playAnimation(change < 0 ? 'bumpUp' : 'bumpDown');
+      }
+    }
+  }
+
+  function clickSelected()
+  {
+    if (curState != OPEN) return;
+
+    lock = true;
+
+    if (currentButton.data.disabled)
+    {
+      panelShader.doLerp = false;
+      paScroll.playAnimation('deny', true);
+      FunkinSound.playOnce('quick-panel/menu-deny');
+
+      paScroll.onFinish = function()
+      {
+        lock = false;
+        panelShader.doLerp = true;
+      };
+
+      return;
+    }
+
+    paScroll.playAnimation('accept', true);
+    FunkinSound.playOnce('confirmMenu');
+
+    panelShader.doLerp = false;
+
+    for (index => button in grpButtons.children)
+    {
+      if (button.selected)
+      {
+        button.paScale.playAnimation('bumpBig');
+      }
+      else
+      {
+        button.paFade.playAnimation('fade');
+      }
+
+      index += 1;
+    }
+
+    quickPanelState.startTransition(currentButton.data);
+  }
+}
