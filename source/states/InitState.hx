@@ -7,6 +7,7 @@ import flixel.input.keyboard.FlxKey;
 import mikolka.vslice.ui.disclaimer.TextWarnings.FlashingState;
 import mikolka.vslice.ui.disclaimer.TextWarnings.OutdatedState;
 import mikolka.vslice.components.ScreenshotPlugin;
+import mikolka.vslice.ui.quickpanel.QuickPanelPlugin;
 #if (TOUCH_CONTROLS_ALLOWED || mobile)
 import mikolka.vslice.components.TouchPadHider;
 import mikolka.vslice.components.TouchPointerPlugin;
@@ -82,6 +83,7 @@ class InitState extends MusicBeatState
 		trace("Init plugins:");
 		//* FIRST INIT! iNITIALISE IMPORTED PLUGINS
 		ScreenshotPlugin.initialize();
+		QuickPanelPlugin.initialize();
 		#if (TOUCH_CONTROLS_ALLOWED || mobile)
 		TouchPadHider.initialize();
 		TouchPointerPlugin.initialize();
