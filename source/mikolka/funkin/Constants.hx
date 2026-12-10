@@ -57,6 +57,11 @@ class Constants{
   public inline static final JUDGEMENT_BAD_COMBO_BREAK:Bool = true;
   public inline static final JUDGEMENT_SHIT_COMBO_BREAK:Bool = true;
 
+  public inline static final RANK_PERFECT_THRESHOLD:Float = 1.00;
+  public inline static final RANK_EXCELLENT_THRESHOLD:Float = 0.90;
+  public inline static final RANK_GREAT_THRESHOLD:Float = 0.80;
+  public inline static final RANK_GOOD_THRESHOLD:Float = 0.60;
+
   public inline static final GHOST_NOTE_ALPHA:Float = 0.5;
   public inline static final GHOST_NOTE_SATURATION:Float = 0.2;
 }
