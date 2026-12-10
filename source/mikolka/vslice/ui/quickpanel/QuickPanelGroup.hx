@@ -14,7 +14,6 @@ import flixel.util.FlxTimer;
 import flixel.sound.FlxSound;
 import backend.Controls;
 import mikolka.vslice.freeplay.FreeplayState;
-import mikolka.vslice.ui.mods.ModSelectState;
 import mikolka.vslice.ui.title.TitleState;
 import mikolka.funkin.utils.PropertyAnimator;
 
@@ -126,8 +125,7 @@ class QuickPanelGroup extends FunkinSpriteGroup
       text: 'Mods',
       callback: () ->
       {
-        stopMusic();
-        MusicBeatState.switchState(new ModSelectState());
+        QuickPanelPlugin.openMods();
       },
       icon: 'mods',
       description: 'Add, remove or install custom content for the game.',
@@ -324,7 +322,7 @@ class QuickPanelGroup extends FunkinSpriteGroup
     if (trackDist)
     {
       tabFadeTimer = 0;
-      pullTabVisual.alpha = 1.0;
+      pullTabVisual.localAlpha = 1.0;
       return;
     }
     #end
@@ -338,15 +336,15 @@ class QuickPanelGroup extends FunkinSpriteGroup
 
     if (tabFadeTimer < fadeStart)
     {
-      pullTabVisual.alpha = 1.0;
+      pullTabVisual.localAlpha = 1.0;
     }
     else if (tabFadeTimer < fadeEnd)
     {
-      pullTabVisual.alpha = FlxMath.lerp(1.0, TAB_MIN_ALPHA, (tabFadeTimer - fadeStart) / TAB_FADE_DURATION);
+      pullTabVisual.localAlpha = FlxMath.lerp(1.0, TAB_MIN_ALPHA, (tabFadeTimer - fadeStart) / TAB_FADE_DURATION);
     }
     else
     {
-      pullTabVisual.alpha = TAB_MIN_ALPHA;
+      pullTabVisual.localAlpha = TAB_MIN_ALPHA;
     }
   }
 
@@ -355,7 +353,7 @@ class QuickPanelGroup extends FunkinSpriteGroup
     tabFadeTimer = 0;
     FlxTween.cancelTweensOf(pullTabVisual);
     FlxTween.tween(pullTabVisual, {
-      alpha: 1.0
+      localAlpha: 1.0
     }, 0.3, {
       ease: FlxEase.expoOut
     });
@@ -365,7 +363,7 @@ class QuickPanelGroup extends FunkinSpriteGroup
   {
     FlxTween.cancelTweensOf(pullTabVisual);
     FlxTween.tween(pullTabVisual, {
-      alpha: targetAlpha
+      localAlpha: targetAlpha
     }, duration, {
       ease: FlxEase.expoOut
     });
@@ -659,8 +657,8 @@ class QuickPanelGroup extends FunkinSpriteGroup
   {
     var padding:Float = 20;
 
-    var angleRange:Float = 5;
-    var angleStep:Float = (angleRange * 2) / (grpButtons.size - 1);
+    var angleStep:Float = 2.5;
+    var angleRange:Float = angleStep * (grpButtons.size - 1) / 2;
 
     var angleDistance:Float = 20;
 
@@ -1158,8 +1156,8 @@ class QuickPanelGroup extends FunkinSpriteGroup
       index += 1;
     }
 
-    var angleRange:Float = 4.45;
-    var angleStep:Float = (angleRange * 2) / (grpButtons.size - 1);
+    var angleStep:Float = 2.225;
+    var angleRange:Float = angleStep * (grpButtons.size - 1) / 2;
     var targetAngle = -90 + (angleRange - (angleStep * curSelected));
 
     panelShader.dir = targetAngle;
