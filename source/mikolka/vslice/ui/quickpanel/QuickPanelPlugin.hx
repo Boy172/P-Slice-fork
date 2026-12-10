@@ -2,7 +2,9 @@ package mikolka.vslice.ui.quickpanel;
 
 import flixel.FlxG;
 import flixel.FlxState;
+import flixel.addons.transition.FlxTransitionableState;
 import flixel.group.FlxGroup;
+import mikolka.vslice.ui.mods.ModSelectState;
 import mikolka.vslice.freeplay.FreeplayState;
 import mikolka.vslice.ui.quickpanel.QuickPanelGroup;
 import mikolka.vslice.ui.quickpanel.QuickPanelGroup.PanelBlockerSubState;
@@ -47,7 +49,23 @@ class QuickPanelPlugin extends FlxGroup
     if (host == null) return;
 
     if (instance != null) instance.removePanel();
+
+    host.persistentDraw = true;
+    host.persistentUpdate = false;
+    FlxTransitionableState.skipNextTransIn = true;
+    FlxTransitionableState.skipNextTransOut = true;
+
     FreeplayState.openFrom(host);
+  }
+
+  public static function openMods():Void
+  {
+    if (instance != null && instance.panelState != null && FlxG.sound.music != null)
+    {
+      FlxG.sound.music.volume = instance.panelState.panel.rememberedVolume;
+    }
+
+    MusicBeatState.switchState(new ModSelectState());
   }
 
   static function isAllowedState(state:FlxState):Bool
