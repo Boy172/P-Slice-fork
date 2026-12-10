@@ -157,60 +157,75 @@ class Scoring
 	}
 
 	public static function calculateRankForSong(formattedSngName:String):Null<ScoringRank>
-		{
-			if (!Highscore.songScores.exists(formattedSngName) || !Highscore.songRating.exists(formattedSngName))
-				return null;
-			var sngScore = Highscore.songScores.get(formattedSngName);
-			var sngAccuracy = Highscore.songRating.get(formattedSngName);
-			var sngFC = Highscore.songFCState.get(formattedSngName);
-			return Scoring.calculateRankFromData(sngScore, sngAccuracy, sngFC);
-		}
+	{
+		if (!Highscore.songScores.exists(formattedSngName) || !Highscore.songRating.exists(formattedSngName))
+			return null;
+		var sngScore = Highscore.songScores.get(formattedSngName);
+		var sngCompletion = Highscore.songRating.get(formattedSngName);
+		var sngFC = Highscore.songFCState.get(formattedSngName);
+		var sngGold = Highscore.songGold.exists(formattedSngName) && Highscore.songGold.get(formattedSngName);
+		return Scoring.calculateRankFromData(sngScore, sngCompletion, sngFC, sngGold);
+	}
 
-	public static function calculateRankFromData(sngScore:Int, sngAccuracy:Float, sngFC:Bool):Null<ScoringRank>{
-		// Reminder that it MUSt be formatted first
-
-		// we can return null here, meaning that the player hasn't actually played and finished the song (thus has no data)
+	public static function calculateRankFromData(sngScore:Int, sngCompletion:Float, sngFC:Bool, sngGold:Bool = false):Null<ScoringRank>
+	{
 		if (sngScore == 0)
 			return null;
-
-		// Perfect (Platinum) is a Sick Full Clear
-		var isPerfectGold = sngAccuracy >= 1;
-		if (isPerfectGold)
-		{
+		if (sngGold)
 			return ScoringRank.PERFECT_GOLD;
-		}
-
-		// Else, use the standard grades
-
-		if (sngFC)
-		{
+		if (sngFC || sngCompletion >= Constants.RANK_PERFECT_THRESHOLD)
 			return ScoringRank.PERFECT;
-		}
-		else if (sngAccuracy >= 0.90)
-		{
+		if (sngCompletion >= Constants.RANK_EXCELLENT_THRESHOLD)
 			return ScoringRank.EXCELLENT;
-		}
-		else if (sngAccuracy >= 0.80)
-		{
+		if (sngCompletion >= Constants.RANK_GREAT_THRESHOLD)
 			return ScoringRank.GREAT;
-		}
-		else if (sngAccuracy >= 0.60)
-		{
+		if (sngCompletion >= Constants.RANK_GOOD_THRESHOLD)
 			return ScoringRank.GOOD;
-		}
-		else
-		{
-			return ScoringRank.SHIT;
-		}
+		return ScoringRank.SHIT;
 	}
-	public static function calculateRank(scoreData:SaveScoreData):Null<ScoringRank>
-	{ 
-		var sngScore:Int = scoreData.score;
-		var sngAccuracy:Float = Math.min(1,scoreData.accPoints/scoreData.totalNotesHit);
-		var sngFC:Bool = scoreData.missed+scoreData.bad+scoreData.shit == 0;
-		if(scoreData.totalNotesHit == 0) sngAccuracy = 0;
-		return calculateRankFromData(sngScore,sngAccuracy,sngFC);
-		
+
+	public static function tallyTotal(tallies:SaveScoreData):Int
+	{
+		return tallies.sick + tallies.good + tallies.bad + tallies.shit + tallies.missed;
+	}
+
+	public static function tallyCompletion(?tallies:SaveScoreData):Float
+	{
+		if (tallies == null)
+			return 0.0;
+		var total:Int = tallyTotal(tallies);
+		if (total == 0)
+			return 0.0;
+		return Math.max(0, Math.min(1, (tallies.sick + tallies.good - tallies.missed) / total));
+	}
+
+	public static function isComboBroken(tallies:SaveScoreData):Bool
+	{
+		return tallies.missed + tallies.bad + tallies.shit > 0;
+	}
+
+	public static function isAllSick(tallies:SaveScoreData):Bool
+	{
+		var total:Int = tallyTotal(tallies);
+		return total > 0 && tallies.sick == total;
+	}
+
+	public static function calculateRank(scoreData:Null<SaveScoreData>):Null<ScoringRank>
+	{
+		if (scoreData == null || tallyTotal(scoreData) == 0)
+			return null;
+		if (isAllSick(scoreData))
+			return ScoringRank.PERFECT_GOLD;
+		var completion:Float = tallyCompletion(scoreData);
+		if (completion == Constants.RANK_PERFECT_THRESHOLD)
+			return ScoringRank.PERFECT;
+		if (completion >= Constants.RANK_EXCELLENT_THRESHOLD)
+			return ScoringRank.EXCELLENT;
+		if (completion >= Constants.RANK_GREAT_THRESHOLD)
+			return ScoringRank.GREAT;
+		if (completion >= Constants.RANK_GOOD_THRESHOLD)
+			return ScoringRank.GOOD;
+		return ScoringRank.SHIT;
 	}
 }
 
