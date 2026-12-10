@@ -35,6 +35,127 @@ enum abstract ScoringSystem(String)
  */
 class Scoring
 {
+	public static final PBOT1_MAX_SCORE:Int = 500;
+	public static final PBOT1_SCORING_OFFSET:Float = 54.99;
+	public static final PBOT1_SCORING_SLOPE:Float = 0.080;
+	public static final PBOT1_MIN_SCORE:Float = 9.0;
+	public static final PBOT1_MISS_SCORE:Int = -100;
+	public static final PBOT1_PERFECT_THRESHOLD:Float = 5.0;
+	public static final PBOT1_MISS_THRESHOLD:Float = 160.0;
+	public static final PBOT1_SICK_THRESHOLD:Float = 45.0;
+	public static final PBOT1_GOOD_THRESHOLD:Float = 90.0;
+	public static final PBOT1_BAD_THRESHOLD:Float = 135.0;
+	public static final PBOT1_SHIT_THRESHOLD:Float = 160.0;
+
+	public static final LEGACY_HIT_WINDOW:Float = (10 / 60) * 1000;
+	public static final LEGACY_SICK_THRESHOLD:Float = 0.2;
+	public static final LEGACY_GOOD_THRESHOLD:Float = 0.75;
+	public static final LEGACY_BAD_THRESHOLD:Float = 0.9;
+	public static final LEGACY_SHIT_THRESHOLD:Float = 1.0;
+	public static final LEGACY_SICK_SCORE:Int = 350;
+	public static final LEGACY_GOOD_SCORE:Int = 200;
+	public static final LEGACY_BAD_SCORE:Int = 100;
+	public static final LEGACY_SHIT_SCORE:Int = 50;
+	public static final LEGACY_MISS_SCORE:Int = -10;
+
+	public static final WEEK7_HIT_WINDOW:Float = LEGACY_HIT_WINDOW;
+	public static final WEEK7_BAD_THRESHOLD:Float = 0.8;
+	public static final WEEK7_GOOD_THRESHOLD:Float = 0.55;
+	public static final WEEK7_SICK_THRESHOLD:Float = 0.2;
+	public static final WEEK7_MISS_SCORE:Int = -10;
+
+	public static function scoreNote(msTiming:Float, scoringSystem:ScoringSystem = PBOT1):Int
+	{
+		return switch (scoringSystem)
+		{
+			case LEGACY:
+				scoreNoteWindowed(msTiming, LEGACY_HIT_WINDOW, LEGACY_SICK_THRESHOLD, LEGACY_GOOD_THRESHOLD, LEGACY_BAD_THRESHOLD, LEGACY_SHIT_THRESHOLD);
+			case WEEK7:
+				scoreNoteWindowed(msTiming, WEEK7_HIT_WINDOW, WEEK7_SICK_THRESHOLD, WEEK7_GOOD_THRESHOLD, WEEK7_BAD_THRESHOLD, 1.0);
+			case PBOT1:
+				scoreNotePBOT1(msTiming);
+		}
+	}
+
+	public static function judgeNote(msTiming:Float, scoringSystem:ScoringSystem = PBOT1):String
+	{
+		return switch (scoringSystem)
+		{
+			case LEGACY:
+				judgeNoteWindowed(msTiming, LEGACY_HIT_WINDOW, LEGACY_SICK_THRESHOLD, LEGACY_GOOD_THRESHOLD, LEGACY_BAD_THRESHOLD, LEGACY_SHIT_THRESHOLD);
+			case WEEK7:
+				judgeNoteWindowed(msTiming, WEEK7_HIT_WINDOW, WEEK7_SICK_THRESHOLD, WEEK7_GOOD_THRESHOLD, WEEK7_BAD_THRESHOLD, 1.0);
+			case PBOT1:
+				judgeNotePBOT1(msTiming);
+		}
+	}
+
+	public static function getMissScore(scoringSystem:ScoringSystem = PBOT1):Int
+	{
+		return switch (scoringSystem)
+		{
+			case LEGACY:
+				LEGACY_MISS_SCORE;
+			case WEEK7:
+				WEEK7_MISS_SCORE;
+			case PBOT1:
+				PBOT1_MISS_SCORE;
+		}
+	}
+
+	static function scoreNotePBOT1(msTiming:Float):Int
+	{
+		var absTiming:Float = Math.abs(msTiming);
+		if (absTiming > PBOT1_MISS_THRESHOLD)
+			return PBOT1_MISS_SCORE;
+		if (absTiming < PBOT1_PERFECT_THRESHOLD)
+			return PBOT1_MAX_SCORE;
+		var factor:Float = 1.0 - (1.0 / (1.0 + Math.exp(-PBOT1_SCORING_SLOPE * (absTiming - PBOT1_SCORING_OFFSET))));
+		return Std.int(PBOT1_MAX_SCORE * factor + PBOT1_MIN_SCORE);
+	}
+
+	static function judgeNotePBOT1(msTiming:Float):String
+	{
+		var absTiming:Float = Math.abs(msTiming);
+		if (absTiming <= PBOT1_SICK_THRESHOLD)
+			return 'sick';
+		if (absTiming <= PBOT1_GOOD_THRESHOLD)
+			return 'good';
+		if (absTiming <= PBOT1_BAD_THRESHOLD)
+			return 'bad';
+		if (absTiming <= PBOT1_SHIT_THRESHOLD)
+			return 'shit';
+		return 'miss';
+	}
+
+	static function scoreNoteWindowed(msTiming:Float, window:Float, sick:Float, good:Float, bad:Float, shit:Float):Int
+	{
+		var absTiming:Float = Math.abs(msTiming);
+		if (absTiming < window * sick)
+			return LEGACY_SICK_SCORE;
+		if (absTiming < window * good)
+			return LEGACY_GOOD_SCORE;
+		if (absTiming < window * bad)
+			return LEGACY_BAD_SCORE;
+		if (absTiming < window * shit)
+			return LEGACY_SHIT_SCORE;
+		return 0;
+	}
+
+	static function judgeNoteWindowed(msTiming:Float, window:Float, sick:Float, good:Float, bad:Float, shit:Float):String
+	{
+		var absTiming:Float = Math.abs(msTiming);
+		if (absTiming <= window * sick)
+			return 'sick';
+		if (absTiming <= window * good)
+			return 'good';
+		if (absTiming <= window * bad)
+			return 'bad';
+		if (absTiming <= window * shit)
+			return 'shit';
+		return 'miss';
+	}
+
 	public static function calculateRankForSong(formattedSngName:String):Null<ScoringRank>
 		{
 			if (!Highscore.songScores.exists(formattedSngName) || !Highscore.songRating.exists(formattedSngName))
