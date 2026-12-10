@@ -164,7 +164,7 @@ class Song
 			}
 		}
 
-		return rawData != null ? parseJSON(rawData, jsonInput) : null;
+		return rawData != null ? parseJSON(rawData, jsonInput, 'psych_v1', _lastPath) : null;
 	}
 
 	static function nmvChartPath(folder:String, song:String):String
@@ -179,9 +179,20 @@ class Song
 		return null;
 	}
 
-	public static function parseJSON(rawData:String, ?nameForError:String = null, ?convertTo:String = 'psych_v1'):SwagSong
+	public static function parseJSON(rawData:String, ?nameForError:String = null, ?convertTo:String = 'psych_v1', ?sourcePath:String = null):SwagSong
 	{
-		var songJson:SwagSong = cast Json.parse(rawData);
+		var parsedRaw:Dynamic = Json.parse(rawData);
+		if(CodenameChart.isChart(parsedRaw))
+		{
+			trace('converting Codename chart $nameForError...');
+			return CodenameChart.convert(parsedRaw, nameForError, sourcePath);
+		}
+		if(CodenameChart.isEventsFile(parsedRaw))
+		{
+			trace('converting Codename events $nameForError...');
+			return CodenameChart.convertEventsFile(parsedRaw);
+		}
+		var songJson:SwagSong = cast parsedRaw;
 		if(Reflect.hasField(songJson, 'song'))
 		{
 			var subSong:SwagSong = Reflect.field(songJson, 'song');
