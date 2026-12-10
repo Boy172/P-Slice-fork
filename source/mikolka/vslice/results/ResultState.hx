@@ -512,8 +512,7 @@ class ResultState extends MusicBeatSubState
   {
     bgFlash.visible = true;
     FlxTween.tween(bgFlash, {alpha: 0}, 5 / 24);
-    var clearPercentFloat = (params.scoreData.accPoints/params.scoreData.totalNotesHit)* 100; //? different rating system 
-    if(params.scoreData.totalNotesHit == 0) clearPercentFloat = 0;
+    var clearPercentFloat = Scoring.tallyCompletion(params.scoreData) * 100;
     clearPercentTarget = Math.floor(clearPercentFloat);
 
     // Prevent off-by-one errors.
