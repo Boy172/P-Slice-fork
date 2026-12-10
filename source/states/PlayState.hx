@@ -23,6 +23,7 @@ import flixel.util.FlxSave;
 import flixel.input.keyboard.FlxKey;
 import openfl.events.KeyboardEvent;
 import mikolka.funkin.Scoring;
+import mikolka.funkin.Constants;
 import mikolka.vslice.results.Tallies;
 import mikolka.vslice.results.ResultState;
 import states.editors.ChartingState;
@@ -3238,10 +3239,7 @@ public function endSong()
 			// !! We have to save the score for current song BEFORE loading the next one
 			if (!ClientPrefs.getGameplaySetting('practice') && !ClientPrefs.getGameplaySetting('botplay'))
 			{
-				var percent:Float = ratingPercent;
-				if (Math.isNaN(percent))
-					percent = 0;
-				Highscore.saveScore(SONG.song, songScore, storyDifficulty, percent, songMisses == 0);
+				Highscore.saveScore(SONG.song, songScore, storyDifficulty, Scoring.tallyCompletion(tempActiveTallises), !Scoring.isComboBroken(tempActiveTallises), Scoring.isAllSick(tempActiveTallises));
 			}
 			#end
 
@@ -3250,8 +3248,9 @@ public function endSong()
 				var prevScore = Highscore.getWeekScore(WeekData.weeksList[storyWeek], storyDifficulty);
 				var wasFC = Highscore.getWeekFC(WeekData.weeksList[storyWeek], storyDifficulty);
 				var prevAcc = Highscore.getWeekAccuracy(WeekData.weeksList[storyWeek], storyDifficulty);
+				var wasGold = Highscore.getWeekGold(WeekData.weeksList[storyWeek], storyDifficulty);
 
-				var prevRank = Scoring.calculateRankFromData(prevScore, prevAcc, wasFC);
+				var prevRank = Scoring.calculateRankFromData(prevScore, prevAcc, wasFC, wasGold);
 				// FlxG.sound.playMusic(Paths.music('freakyMenu'));
 				#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 
@@ -3262,9 +3261,8 @@ public function endSong()
 				{
 					StoryMenuState.weekCompleted.set(WeekData.weeksList[storyWeek], true);
 
-					var weekAccuracy = FlxMath.bound(campaignSaveData.accPoints / campaignSaveData.totalNotesHit, 0, 1);
-					var comboBreakCount = campaignSaveData.missed+campaignSaveData.bad+campaignSaveData.shit;
-					Highscore.saveWeekScore(WeekData.getWeekFileName(), campaignScore, storyDifficulty, weekAccuracy, comboBreakCount == 0);
+					var weekAccuracy = Scoring.tallyCompletion(campaignSaveData);
+					Highscore.saveWeekScore(WeekData.getWeekFileName(), campaignScore, storyDifficulty, weekAccuracy, !Scoring.isComboBroken(campaignSaveData), Scoring.isAllSick(campaignSaveData));
 
 					FlxG.save.data.weekCompleted = StoryMenuState.weekCompleted;
 					FlxG.save.flush();
@@ -3299,8 +3297,9 @@ public function endSong()
 			var wasFC = Highscore.getFCState(curSong, PlayState.storyDifficulty);
 			var prevScore = Highscore.getScore(curSong, PlayState.storyDifficulty);
 			var prevAcc = Highscore.getRating(curSong, PlayState.storyDifficulty);
+			var wasGold = Highscore.getGold(curSong, PlayState.storyDifficulty);
 
-			var prevRank = Scoring.calculateRankFromData(prevScore, prevAcc, wasFC);
+			var prevRank = Scoring.calculateRankFromData(prevScore, prevAcc, wasFC, wasGold);
 
 			#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 
@@ -3311,11 +3310,7 @@ public function endSong()
 			#if !switch
 			if (!ClientPrefs.getGameplaySetting('practice') && !ClientPrefs.getGameplaySetting('botplay'))
 			{
-				var percent:Float = ratingPercent;
-				if (Math.isNaN(percent))
-					percent = 0;
-				var comboBreakCount = tempActiveTallises.missed+tempActiveTallises.bad+tempActiveTallises.shit;
-				Highscore.saveScore(SONG.song, songScore, storyDifficulty, percent, comboBreakCount == 0);
+				Highscore.saveScore(SONG.song, songScore, storyDifficulty, Scoring.tallyCompletion(tempActiveTallises), !Scoring.isComboBroken(tempActiveTallises), Scoring.isAllSick(tempActiveTallises));
 			}
 			#end
 		}
@@ -3333,9 +3328,7 @@ function zoomIntoResultsScreen(isNewHighscore:Bool, scoreData:SaveScoreData, pre
 	var botplay = ClientPrefs.getGameplaySetting('botplay');
 	if (!ClientPrefs.data.vsliceResults || botplay)
 	{
-		var resultingAccuracy = Math.min(1, scoreData.accPoints / scoreData.totalNotesHit);
-		var comboBreakCount = scoreData.missed+scoreData.bad+scoreData.shit;
-		var fpRank = Scoring.calculateRankFromData(scoreData.score, resultingAccuracy, comboBreakCount== 0) ?? SHIT;
+		var fpRank = Scoring.calculateRank(scoreData) ?? SHIT;
 		if (isNewHighscore && !isStoryMode)
 		{
 			camOther.fade(FlxColor.BLACK, 0.6, false, () ->
@@ -3542,20 +3535,58 @@ private function popUpScore(note:Note = null):Void
 		comboGroup.clear();
 	}
 
-	var placement:Float = FlxG.width * 0.35;
-	var score:Int = 350;
+	var judgeDiff:Float = noteDiff / playbackRate;
+	var judgement:String = Scoring.judgeNote(judgeDiff);
+	if (judgement == 'miss')
+		judgement = 'shit';
 
-	// tryna do MS based judgment due to popular demand
-	var daRating:Rating = Conductor.judgeNote(ratingsData, noteDiff / playbackRate);
+	var daRating:Rating = ratingsData[0];
+	for (candidate in ratingsData)
+	{
+		if (candidate.name == judgement)
+		{
+			daRating = candidate;
+			break;
+		}
+	}
 
-	if(daRating.name == "bad" || daRating.name == "shit") combo = 0; //V-Slice combo thingy
+	var score:Int = Scoring.scoreNote(Math.min(judgeDiff, Scoring.PBOT1_SHIT_THRESHOLD));
+	var healthChange:Float = 0;
+	var isComboBreak:Bool = false;
+	switch (judgement)
+	{
+		case 'sick':
+			healthChange = Constants.HEALTH_SICK_BONUS;
+			isComboBreak = Constants.JUDGEMENT_SICK_COMBO_BREAK;
+		case 'good':
+			healthChange = Constants.HEALTH_GOOD_BONUS;
+			isComboBreak = Constants.JUDGEMENT_GOOD_COMBO_BREAK;
+		case 'bad':
+			healthChange = Constants.HEALTH_BAD_BONUS;
+			isComboBreak = Constants.JUDGEMENT_BAD_COMBO_BREAK;
+		default:
+			healthChange = Constants.HEALTH_SHIT_BONUS;
+			isComboBreak = Constants.JUDGEMENT_SHIT_COMBO_BREAK;
+	}
+	health += healthChange * (healthChange >= 0 ? healthGain : healthLoss);
+	ghostHit = isComboBreak;
+
+	var lastCombo:Int = combo;
+	if (isComboBreak)
+		combo = 0;
+	else
+	{
+		combo++;
+		maxCombo = FlxMath.maxInt(maxCombo, combo);
+		if (combo > 9999)
+			combo = 9999;
+	}
 
 	totalNotesHit += daRating.ratingMod;
 	note.ratingMod = daRating.ratingMod;
 	if (!note.ratingDisabled)
 		daRating.hits++;
 	note.rating = daRating.name;
-	score = daRating.score;
 
 	if (daRating.noteSplash && !note.noteSplashData.disabled)
 		spawnNoteSplashOnNote(note);
@@ -3587,104 +3618,112 @@ private function popUpScore(note:Note = null):Void
 	{
 		var rating:FlxSprite = new FlxSprite();
 		rating.loadGraphic(popUpGraphic(uiPrefix + daRating.image + uiPostfix));
-		rating.screenCenter();
-		rating.x = placement - 40;
-		rating.y -= 60;
+		if (!PlayState.isPixelStage)
+			rating.setGraphicSize(Std.int(rating.width * 0.7));
+		else
+			rating.setGraphicSize(Std.int(rating.width * daPixelZoom * 0.85));
+		rating.updateHitbox();
+		rating.x = FlxG.width * 0.474 - rating.width / 2 + ClientPrefs.data.comboOffset[0];
+		rating.y = FlxG.height * 0.45 - 60 - rating.height / 2 - ClientPrefs.data.comboOffset[1];
 		rating.acceleration.y = 550 * playbackRate * playbackRate;
 		rating.velocity.y -= FlxG.random.int(140, 175) * playbackRate;
 		rating.velocity.x -= FlxG.random.int(0, 10) * playbackRate;
 		rating.visible = (!ClientPrefs.data.hideHud && showRating);
-		rating.x += ClientPrefs.data.comboOffset[0];
-		rating.y -= ClientPrefs.data.comboOffset[1];
 		rating.antialiasing = antialias;
-
-		var comboSpr:FlxSprite = new FlxSprite().loadGraphic(popUpGraphic(uiPrefix + 'combo' + uiPostfix));
-		comboSpr.screenCenter();
-		comboSpr.x = placement;
-		comboSpr.acceleration.y = FlxG.random.int(200, 300) * playbackRate * playbackRate;
-		comboSpr.velocity.y -= FlxG.random.int(140, 160) * playbackRate;
-		comboSpr.visible = (!ClientPrefs.data.hideHud && showCombo);
-		comboSpr.x += ClientPrefs.data.comboOffset[0];
-		comboSpr.y -= ClientPrefs.data.comboOffset[1];
-		comboSpr.antialiasing = antialias;
-		comboSpr.y += 60;
-		comboSpr.velocity.x += FlxG.random.int(1, 10) * playbackRate;
 		comboGroup.add(rating);
 
-		if (!PlayState.isPixelStage)
-		{
-			rating.setGraphicSize(Std.int(rating.width * 0.7));
-			comboSpr.setGraphicSize(Std.int(comboSpr.width * 0.7));
-		}
-		else
-		{
-			rating.setGraphicSize(Std.int(rating.width * daPixelZoom * 0.85));
-			comboSpr.setGraphicSize(Std.int(comboSpr.width * daPixelZoom * 0.85));
-		}
-
-		comboSpr.updateHitbox();
-		rating.updateHitbox();
-
-		var daLoop:Int = 0;
-		var xThing:Float = 0;
-		if (showCombo)
-			comboGroup.add(comboSpr);
-
-		var separatedScore:String = Std.string(combo).lpad('0', 3);
-		for (i in 0...separatedScore.length)
-		{
-			var baseX:Float = placement + (43 * daLoop) - 90 + ClientPrefs.data.comboOffset[2];
-			daLoop++;
-			if (baseX > xThing)
-				xThing = baseX;
-
-			if (!showComboNum)
-				continue;
-
-			var numScore:FlxSprite = new FlxSprite().loadGraphic(popUpGraphic(uiPrefix + 'num' + Std.parseInt(separatedScore.charAt(i)) + uiPostfix));
-			numScore.screenCenter();
-			numScore.x = baseX;
-			numScore.y += 80 - ClientPrefs.data.comboOffset[3];
-
-			if (!PlayState.isPixelStage)
-				numScore.setGraphicSize(Std.int(numScore.width * 0.5));
-			else
-				numScore.setGraphicSize(Std.int(numScore.width * daPixelZoom));
-			numScore.updateHitbox();
-
-			numScore.acceleration.y = FlxG.random.int(200, 300) * playbackRate * playbackRate;
-			numScore.velocity.y -= FlxG.random.int(140, 160) * playbackRate;
-			numScore.velocity.x = FlxG.random.float(-5, 5) * playbackRate;
-			numScore.visible = true;
-			numScore.antialiasing = antialias;
-
-			comboGroup.add(numScore);
-
-			FlxTween.tween(numScore, {alpha: 0}, 0.2 / playbackRate, {
-				onComplete: function(tween:FlxTween)
-				{
-					comboGroup.remove(numScore, true);
-					numScore.destroy();
-				},
-				startDelay: Conductor.crochet * 0.002 / playbackRate
-			});
-		}
-		comboSpr.x = xThing + 50;
 		FlxTween.tween(rating, {alpha: 0}, 0.2 / playbackRate, {
+			onComplete: function(tween:FlxTween)
+			{
+				comboGroup.remove(rating, true);
+				rating.destroy();
+			},
 			startDelay: Conductor.crochet * 0.001 / playbackRate
 		});
 
-		FlxTween.tween(comboSpr, {alpha: 0}, 0.2 / playbackRate, {
+		if (isComboBreak)
+		{
+			if (lastCombo >= 10)
+				displayComboNumbers(0);
+		}
+		else if (combo >= 10)
+			displayComboNumbers(combo);
+	}
+}
+
+function displayComboNumbers(value:Int):Void
+{
+	if (!ClientPrefs.data.popUpRating || ClientPrefs.data.hideHud || !showComboNum)
+		return;
+
+	var uiPrefix:String = '';
+	var uiPostfix:String = '';
+	var antialias:Bool = ClientPrefs.data.antialiasing;
+	if (stageUI != "normal")
+	{
+		uiPrefix = '${stageUI}UI/';
+		if (PlayState.isPixelStage)
+			uiPostfix = '-pixel';
+		antialias = !isPixelStage;
+	}
+
+	var digits:Array<Int> = [];
+	var remaining:Int = value;
+	while (remaining != 0)
+	{
+		digits.push(remaining % 10);
+		remaining = Std.int(remaining / 10);
+	}
+	while (digits.length < 3)
+		digits.push(0);
+
+	var daLoop:Int = 1;
+	for (digit in digits)
+	{
+		var numScore:FlxSprite = new FlxSprite().loadGraphic(popUpGraphic(uiPrefix + 'num' + digit + uiPostfix));
+		if (!PlayState.isPixelStage)
+			numScore.setGraphicSize(Std.int(numScore.width * 0.4));
+		else
+			numScore.setGraphicSize(Std.int(numScore.width * daPixelZoom));
+		numScore.updateHitbox();
+		numScore.x = FlxG.width * 0.507 - 42 * daLoop - 65 + ClientPrefs.data.comboOffset[2];
+		numScore.y = FlxG.height * 0.44 - ClientPrefs.data.comboOffset[3];
+		numScore.acceleration.y = FlxG.random.int(250, 300) * playbackRate * playbackRate;
+		numScore.velocity.y -= FlxG.random.int(130, 150) * playbackRate;
+		numScore.velocity.x = FlxG.random.float(-5, 5) * playbackRate;
+		numScore.antialiasing = antialias;
+		comboGroup.add(numScore);
+
+		FlxTween.tween(numScore, {alpha: 0}, 0.2 / playbackRate, {
 			onComplete: function(tween:FlxTween)
 			{
-				comboGroup.remove(comboSpr, true);
-				comboGroup.remove(rating, true);
-				comboSpr.destroy();
-				rating.destroy();
+				comboGroup.remove(numScore, true);
+				numScore.destroy();
 			},
 			startDelay: Conductor.crochet * 0.002 / playbackRate
 		});
+		daLoop++;
 	}
+}
+
+var ghostHit:Bool = false;
+
+function turnIntoGhostNote(note:Note):Void
+{
+	note.multAlpha = Constants.GHOST_NOTE_ALPHA;
+	if (note.rgbShader != null && note.rgbShader.enabled)
+	{
+		note.rgbShader.r = desaturateColor(note.rgbShader.r);
+		note.rgbShader.g = desaturateColor(note.rgbShader.g);
+		note.rgbShader.b = desaturateColor(note.rgbShader.b);
+	}
+}
+
+function desaturateColor(color:FlxColor):FlxColor
+{
+	var gray:Float = color.red * 0.299 + color.green * 0.587 + color.blue * 0.114;
+	var amount:Float = Constants.GHOST_NOTE_SATURATION;
+	return FlxColor.fromRGB(Std.int(gray + (color.red - gray) * amount), Std.int(gray + (color.green - gray) * amount), Std.int(gray + (color.blue - gray) * amount), 255);
 }
 
 public var strumsBlocked:Array<Bool> = [];
@@ -3958,9 +3997,23 @@ function noteMissPress(direction:Int = 1):Void // You pressed a key when there w
 function noteMissCommon(direction:Int, note:Note = null)
 {
 	// score and data
-	var subtract:Float = pressMissDamage;
+	var subtract:Float = -Constants.HEALTH_GHOST_MISS_PENALTY;
+	var scoreLoss:Float = -Constants.SCORE_GHOST_MISS_PENALTY;
 	if (note != null)
-		subtract = note.missHealth;
+	{
+		if (note.hitCausesMiss)
+			subtract = note.missHealth;
+		else if (note.isSustainNote)
+		{
+			subtract = 0;
+			scoreLoss = -Constants.SCORE_HOLD_DROP_PENALTY_PER_SECOND * Conductor.stepCrochet / 1000 / playbackRate;
+		}
+		else
+		{
+			subtract = -Constants.HEALTH_MISS_PENALTY;
+			scoreLoss = -Scoring.getMissScore();
+		}
+	}
 
 	// GUITAR HERO SUSTAIN CHECK LOL!!!!
 	if (note != null && guitarHeroSustains && note.parent == null)
@@ -4016,10 +4069,12 @@ function noteMissCommon(direction:Int, note:Note = null)
 
 	var lastCombo:Int = combo;
 	combo = 0;
+	if (lastCombo >= 10)
+		displayComboNumbers(0);
 
 	health -= subtract * healthLoss;
 	if (!practiceMode)
-		songScore -= 10;
+		songScore -= Std.int(scoreLoss);
 	if (!endingSong)
 		songMisses++;
 	totalPlayed++;
@@ -4136,6 +4191,7 @@ public function goodNoteHit(note:Note):Void
 		return;
 
 	note.wasGoodHit = true;
+	ghostHit = false;
 
 	if (note.hitsoundVolume > 0 && !note.hitsoundDisabled)
 		FlxG.sound.play(Paths.sound(note.hitsound), note.hitsoundVolume);
@@ -4195,23 +4251,15 @@ public function goodNoteHit(note:Note):Void
 		vocals.volume = 1;
 
 		if (!note.isSustainNote)
-		{
-			combo++;
-			maxCombo = FlxMath.maxInt(maxCombo, combo);
-			if (combo > 9999)
-				combo = 9999;
 			popUpScore(note);
-		}
 		else if (!guitarHeroSustains)
-		{ // ? Legacy scoring for sustains
-			songScore += 125;
+		{
+			var holdSeconds:Float = Conductor.stepCrochet / 1000 / playbackRate;
+			if (!practiceMode && !cpuControlled)
+				songScore += Std.int(Constants.SCORE_HOLD_BONUS_PER_SECOND * holdSeconds);
+			health += Constants.HEALTH_HOLD_BONUS_PER_SECOND * holdSeconds * healthGain;
 			updateScoreText();
 		}
-		var gainHealth:Bool = true; // prevent health gain, *if* sustains are treated as a singular note
-		if (guitarHeroSustains && note.isSustainNote)
-			gainHealth = false;
-		if (gainHealth)
-			health += note.hitHealth * healthGain;
 	}
 	else // Notes that count as a miss if you hit them (Hurt notes for example)
 	{
@@ -4239,7 +4287,12 @@ public function goodNoteHit(note:Note):Void
 		callOnHScript('goodNoteHit', [note]);
 	spawnHoldSplashOnNote(note);
 	if (!note.isSustainNote)
-		invalidateNote(note);
+	{
+		if (ghostHit && !note.hitCausesMiss)
+			turnIntoGhostNote(note);
+		else
+			invalidateNote(note);
+	}
 }
 
 public function invalidateNote(note:Note):Void
