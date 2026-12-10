@@ -5,16 +5,19 @@ class Highscore
 	public static var weekScores:Map<String, Int> = new Map();
 	public static var weekRating:Map<String, Float> = new Map<String, Float>();
 	public static var weekFCState:Map<String, Bool> = new Map<String, Bool>();
+	public static var weekGold:Map<String, Bool> = new Map<String, Bool>();
 
 	public static var songScores:Map<String, Int> = new Map<String, Int>();
 	public static var songFCState:Map<String, Bool> = new Map<String, Bool>();
 	public static var songRating:Map<String, Float> = new Map<String, Float>();
+	public static var songGold:Map<String, Bool> = new Map<String, Bool>();
 
 	public static function resetSong(song:String, diff:Int = 0):Void
 	{
 		var daSong:String = formatSong(song, diff);
 		setScore(daSong, 0);
 		setRating(daSong, 0);
+		setGold(daSong, false);
 	}
 
 	public static function resetWeek(week:String, diff:Int = 0):Void
@@ -23,9 +26,10 @@ class Highscore
 		setWeekScore(daWeek, 0);
 		setWeekRating(daWeek, 0);
 		setWeekFC(daWeek, false);
+		setWeekGold(daWeek, false);
 	}
 
-	public static function saveScore(song:String, score:Int = 0, ?diff:Int = 0, ?rating:Float = -1,?FC:Bool = false):Void
+	public static function saveScore(song:String, score:Int = 0, ?diff:Int = 0, ?rating:Float = -1,?FC:Bool = false, ?gold:Bool = false):Void
 	{
 		var daSong:String = formatSong(song, diff);
 
@@ -35,6 +39,7 @@ class Highscore
 			{
 				setScore(daSong, score);
 				setFC(daSong,FC);
+				setGold(daSong, gold);
 				if (rating >= 0)
 					setRating(daSong, rating);
 			}
@@ -43,12 +48,13 @@ class Highscore
 		{
 			setScore(daSong, score);
 			setFC(daSong,FC);
+			setGold(daSong, gold);
 			if (rating >= 0)
 				setRating(daSong, rating);
 		}
 	}
 
-	public static function saveWeekScore(week:String, score:Int = 0, ?diff:Int = 0, ?rating:Float = -1,?FC:Bool = false):Void
+	public static function saveWeekScore(week:String, score:Int = 0, ?diff:Int = 0, ?rating:Float = -1,?FC:Bool = false, ?gold:Bool = false):Void
 	{
 		var daWeek:String = formatSong(week, diff);
 
@@ -58,12 +64,14 @@ class Highscore
 				setWeekScore(daWeek, score);
 				setWeekRating(daWeek,rating);
 				setWeekFC(daWeek,FC);
+				setWeekGold(daWeek,gold);
 			}
 		}
 		else{
 			setWeekScore(daWeek, score);
 			setWeekRating(daWeek,rating);
 			setWeekFC(daWeek,FC);
+			setWeekGold(daWeek,gold);
 		}
 	}
 
@@ -99,6 +107,20 @@ class Highscore
 		// Reminder that I don't need to format this song, it should come formatted!
 		weekFCState.set(week, isFC);
 		FlxG.save.data.weekFCState = weekFCState;
+		FlxG.save.flush();
+	}
+
+	static function setWeekGold(week:String, isGold:Bool):Void
+	{
+		weekGold.set(week, isGold);
+		FlxG.save.data.weekGold = weekGold;
+		FlxG.save.flush();
+	}
+
+	static function setGold(song:String, isGold:Bool):Void
+	{
+		songGold.set(song, isGold);
+		FlxG.save.data.songGold = songGold;
 		FlxG.save.flush();
 	}
 
@@ -139,6 +161,18 @@ class Highscore
 			setFC(daSong, false);
 
 		return songFCState.get(daSong);
+	}
+
+	public static function getGold(song:String, diff:Int):Bool
+	{
+		var daSong:String = formatSong(song, diff);
+		return songGold.exists(daSong) && songGold.get(daSong);
+	}
+
+	public static function getWeekGold(week:String, diff:Int):Bool
+	{
+		var daWeek:String = formatSong(week, diff);
+		return weekGold.exists(daWeek) && weekGold.get(daWeek);
 	}
 
 	public static function getRating(song:String, diff:Int):Float
@@ -202,6 +236,14 @@ class Highscore
 		if (FlxG.save.data.songFCState != null)
 		{
 			songFCState = FlxG.save.data.songFCState;
+		}
+		if (FlxG.save.data.songGold != null)
+		{
+			songGold = FlxG.save.data.songGold;
+		}
+		if (FlxG.save.data.weekGold != null)
+		{
+			weekGold = FlxG.save.data.weekGold;
 		}
 	}
 }
