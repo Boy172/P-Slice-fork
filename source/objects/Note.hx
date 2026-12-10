@@ -384,7 +384,8 @@ class Note extends FlxSprite
 		if(texture == null) texture = '';
 		if(postfix == null) postfix = '';
 
-		if(nmv != null)
+		// en modo pixel las notas NMV usan la skin de pixelUI/ (antes salian con el atlas normal y gigantes)
+		if(nmv != null && !PlayState.isPixelStage)
 		{
 			reloadNMV();
 			return;
