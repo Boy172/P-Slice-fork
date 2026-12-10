@@ -14,6 +14,9 @@ class MasterEditorMenu extends MusicBeatState
 {
 	var options:Array<String> = [
 		'Chart Editor', 
+		#if mobile
+		'Chart Editor (Avanzado)',
+		#end
 		'Character Editor', 
 		'Stage Editor', 
 		'Week Editor', 
@@ -104,6 +107,8 @@ class MasterEditorMenu extends MusicBeatState
 		switch (option)
 			{
 				case 'Chart Editor': // felt it would be cool maybe
+					LoadingState.loadAndSwitchState(MobileChartingState.open(), false);
+				case 'Chart Editor (Avanzado)':
 					LoadingState.loadAndSwitchState(new ChartingState(), false);
 				case 'Character Editor':
 					LoadingState.loadAndSwitchState(new CharacterEditorState(Character.DEFAULT_CHARACTER, false));
