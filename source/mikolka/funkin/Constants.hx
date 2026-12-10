@@ -38,4 +38,25 @@ class Constants{
    * Default vibration sharpness.
    */
   public inline static final DEFAULT_VIBRATION_SHARPNESS:Float = 1;
+
+  public inline static final HEALTH_MAX:Float = 2.0;
+  public inline static final HEALTH_SICK_BONUS:Float = 1.5 / 100.0 * HEALTH_MAX;
+  public inline static final HEALTH_GOOD_BONUS:Float = 0.75 / 100.0 * HEALTH_MAX;
+  public inline static final HEALTH_BAD_BONUS:Float = 0.0 / 100.0 * HEALTH_MAX;
+  public inline static final HEALTH_SHIT_BONUS:Float = -1.0 / 100.0 * HEALTH_MAX;
+  public inline static final HEALTH_HOLD_BONUS_PER_SECOND:Float = 6.0 / 100.0 * HEALTH_MAX;
+  public inline static final HEALTH_MISS_PENALTY:Float = -4.0 / 100.0 * HEALTH_MAX;
+  public inline static final HEALTH_GHOST_MISS_PENALTY:Float = -4.0 / 100.0 * HEALTH_MAX;
+
+  public inline static final SCORE_GHOST_MISS_PENALTY:Float = -10.0;
+  public inline static final SCORE_HOLD_BONUS_PER_SECOND:Float = 250.0;
+  public inline static final SCORE_HOLD_DROP_PENALTY_PER_SECOND:Float = -125.0;
+
+  public inline static final JUDGEMENT_SICK_COMBO_BREAK:Bool = false;
+  public inline static final JUDGEMENT_GOOD_COMBO_BREAK:Bool = false;
+  public inline static final JUDGEMENT_BAD_COMBO_BREAK:Bool = true;
+  public inline static final JUDGEMENT_SHIT_COMBO_BREAK:Bool = true;
+
+  public inline static final GHOST_NOTE_ALPHA:Float = 0.5;
+  public inline static final GHOST_NOTE_SATURATION:Float = 0.2;
 }
