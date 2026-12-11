@@ -540,7 +540,7 @@ class CodenameChart
 				var lane:Int = id % 4;
 				if (lane < 0)
 					lane += 4;
-				var data:Int = ((type == 1) == s.mustHitSection) ? lane : 4 + lane;
+				var data:Int = (type == 1) ? lane : 4 + lane;
 				var arr:Array<Dynamic> = [time, data, sLen];
 				if (ty != '')
 					arr.push(ty);
