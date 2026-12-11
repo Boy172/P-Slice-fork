@@ -2327,8 +2327,9 @@ class MobileChartingState extends MusicBeatState
 		var items:Array<String> = [
 			'Guardar',
 			'Guardar solo eventos',
-			'Abrir chart (Psych/Codename)...',
-			'Importar eventos (Psych/Codename)...',
+			'Abrir chart...',
+			'Importar eventos...',
+			'Codename to Psych...',
 			'Datos de la cancion',
 			'Opciones de seccion',
 			'Ajustes',
@@ -2350,21 +2351,177 @@ class MobileChartingState extends MusicBeatState
 				case 3:
 					importCodenameEvents();
 				case 4:
-					openSongData();
+					openCodenameMenu();
 				case 5:
-					openSectionOptions();
+					openSongData();
 				case 6:
-					openSettings();
+					openSectionOptions();
 				case 7:
-					goToPlayState(false);
+					openSettings();
 				case 8:
-					goToPlayState(true);
+					goToPlayState(false);
 				case 9:
-					openAdvanced();
+					goToPlayState(true);
 				case 10:
+					openAdvanced();
+				case 11:
 					exitEditor();
 			}
 		}));
+	}
+
+	function openCodenameMenu():Void
+	{
+		var items:Array<String> = ['Chart (convertir y guardar en exports)', 'Chart (abrir en el editor)', 'events.json', 'Definicion de evento -> txt'];
+		openSubState(new ChartPicker('Codename to Psych', items, function(i:Int)
+		{
+			switch (i)
+			{
+				case 0:
+					convertCodenameChart();
+				case 1:
+					openChartFile();
+				case 2:
+					convertCodenameEventsFile();
+				default:
+					importCodenameEvents();
+			}
+		}));
+	}
+
+	function askYesNo(title:String, onYes:Void->Void, onNo:Void->Void):Void
+	{
+		openSubState(new ChartPicker(title, ['Si', 'No'], function(i:Int)
+		{
+			if (i == 0)
+				onYes();
+			else
+				onNo();
+		}));
+	}
+
+	function saveToExports(name:String, data:String):Void
+	{
+		fileDialog.openDirectory('Guardar en exports', function()
+		{
+			try
+			{
+				var dir:String = fileDialog.path.replace('\\', '/');
+				if (!dir.endsWith('/'))
+					dir += '/';
+				File.saveContent(dir + name, data);
+				toast('Guardado: ' + dir + name);
+			}
+			catch (e:Dynamic)
+			{
+				toast('Error al guardar ' + name);
+			}
+		}, null, function() toast('Error al elegir la carpeta'));
+	}
+
+	function convertCodenameEventsFile():Void
+	{
+		if (!fileDialog.completed)
+			return;
+		fileDialog.open(null, 'events.json de Codename', null, function()
+		{
+			try
+			{
+				var data:Dynamic = haxe.Json.parse(fileDialog.data);
+				if (!CodenameChart.isEventsFile(data))
+				{
+					toast('Ese archivo no es un events.json de Codename');
+					return;
+				}
+				var conv:SwagSong = CodenameChart.convertEventsFile(data);
+				saveToExports('events.json', PsychJsonPrinter.print({events: conv.events, format: 'psych_v1'}, ['events']));
+			}
+			catch (e:Dynamic)
+			{
+				toast('Error al convertir los eventos');
+			}
+		});
+	}
+
+	function convertCodenameChart():Void
+	{
+		if (!fileDialog.completed)
+			return;
+		fileDialog.open(null, 'Chart de Codename', null, function()
+		{
+			var chart:Dynamic = null;
+			var diff:String = '';
+			try
+			{
+				chart = haxe.Json.parse(fileDialog.data);
+				diff = Path.withoutExtension(Path.withoutDirectory(fileDialog.path.replace('\\', '/')));
+			}
+			catch (e:Dynamic)
+			{
+				toast('Error al leer el chart');
+				return;
+			}
+			if (!CodenameChart.isChart(chart))
+			{
+				toast('Ese archivo no es un chart de Codename');
+				return;
+			}
+
+			var finish:Dynamic->Array<Dynamic>->Void = function(meta:Dynamic, extra:Array<Dynamic>)
+			{
+				try
+				{
+					var conv:SwagSong = CodenameChart.convertPicked(chart, diff, meta, extra);
+					var name:String = Paths.formatToSongPath(conv.song) + '-' + Paths.formatToSongPath(diff) + '.json';
+					saveToExports(name, PsychJsonPrinter.print(conv, ['sectionNotes', 'events']));
+				}
+				catch (e:Dynamic)
+				{
+					toast('Error al convertir el chart');
+				}
+			};
+
+			var askEvents:Dynamic->Void = function(meta:Dynamic)
+			{
+				askYesNo('Agregar un events.json?', function()
+				{
+					fileDialog.open(null, 'events.json de Codename', null, function()
+					{
+						try
+						{
+							var data:Dynamic = haxe.Json.parse(fileDialog.data);
+							var raw:Dynamic = Std.isOfType(data, Array) ? data : Reflect.field(data, 'events');
+							if (!Std.isOfType(raw, Array))
+							{
+								toast('Ese archivo no es un events.json de Codename');
+								return;
+							}
+							var list:Array<Dynamic> = raw;
+							finish(meta, list);
+						}
+						catch (e:Dynamic)
+						{
+							toast('Error al leer events.json');
+						}
+					});
+				}, function() finish(meta, null));
+			};
+
+			askYesNo('Agregar un meta.json?', function()
+			{
+				fileDialog.open(null, 'meta.json de Codename', null, function()
+				{
+					try
+					{
+						askEvents(haxe.Json.parse(fileDialog.data));
+					}
+					catch (e:Dynamic)
+					{
+						toast('Error al leer meta.json');
+					}
+				});
+			}, function() askEvents(null));
+		});
 	}
 
 	function openAdvanced():Void
