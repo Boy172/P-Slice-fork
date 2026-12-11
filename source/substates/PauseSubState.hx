@@ -24,10 +24,14 @@ class PauseSubState extends MusicBeatSubstate
 	static inline var MUSIC_FADE_IN_TIME:Float = 5;
 	static inline var MUSIC_FINAL_VOLUME:Float = 0.75;
 	static inline var ENTRY_START_Y:Float = 150;
+	static inline var ENTRY_MIN_START_Y:Float = 40;
 	static inline var ENTRY_STEP:Float = 105;
+	static inline var ENTRY_FULL_STEP:Float = 80;
+	static inline var ENTRY_HEIGHT:Float = 70;
 	static inline var ENTRY_TEXT_SCALE:Float = 1;
-	static inline var ENTRY_BOTTOM_MARGIN:Float = 40;
-	static inline var SHOW_EXTRA_ENTRIES:Bool = false;
+	static inline var ENTRY_BOTTOM_MARGIN:Float = 30;
+	static inline var ENTRY_BASE_X:Float = 110;
+	static inline var SHOW_EXTRA_ENTRIES:Bool = true;
 	static inline var META_LINE:Float = 32;
 	static inline var META_TOP_OFFSET:Float = 155;
 	static inline var META_PRACTICE_SHIFT:Float = 30;
@@ -102,7 +106,7 @@ class PauseSubState extends MusicBeatSubstate
 	override function create()
 	{
 		controls.isInSubstate = true;
-		baseX = 150 + MobileScaleMode.gameCutoutSize.x / 2;
+		baseX = Math.max(ENTRY_BASE_X, MobileScaleMode.gameNotchSize.x + 40);
 		if (PlayState.instance != null)
 			PlayState.instance.preparePauseUI();
 
@@ -195,10 +199,8 @@ class PauseSubState extends MusicBeatSubstate
 		else if (PlayState.instance.practiceMode && !PlayState.instance.startingSong)
 			list.push('Skip Time');
 
-		#if TOUCH_CONTROLS_ALLOWED
 		if (SHOW_EXTRA_ENTRIES || PlayState.chartingMode)
 			list.push('Chart Editor');
-		#end
 		if (Difficulty.list.length > 1)
 			list.push('Change Difficulty');
 		if (!PlayState.chartingMode && !PlayState.instance.practiceMode)
@@ -725,14 +727,20 @@ class PauseSubState extends MusicBeatSubstate
 		}
 
 		var count:Int = menuItems.length;
-		var available:Float = FlxG.height - ENTRY_START_Y - ENTRY_BOTTOM_MARGIN;
-		var step:Float = Math.min(ENTRY_STEP, available / Math.max(1, count));
-		var textScale:Float = ENTRY_TEXT_SCALE * step / ENTRY_STEP;
+		var limit:Float = FlxG.height - ENTRY_BOTTOM_MARGIN;
+		var startY:Float = ENTRY_START_Y;
+		var step:Float = ENTRY_STEP;
+		var span:Float = Math.max(0, count - 1);
+		if (startY + step * span + ENTRY_HEIGHT > limit)
+			startY = Math.max(ENTRY_MIN_START_Y, limit - ENTRY_HEIGHT - step * span);
+		if (startY + step * span + ENTRY_HEIGHT > limit && span > 0)
+			step = (limit - ENTRY_HEIGHT - startY) / span;
+		var textScale:Float = ENTRY_TEXT_SCALE * Math.min(1, step / ENTRY_FULL_STEP);
 		var maxWidth:Float = FlxG.width - baseX - 60;
 
 		for (num => str in menuItems)
 		{
-			var item:VSliceBoldText = new PauseBoldText(baseX - 40, ENTRY_START_Y + step * num, Language.getPhrase('pause_$str', str), textScale);
+			var item:VSliceBoldText = new PauseBoldText(baseX - 40, startY + step * num, Language.getPhrase('pause_$str', str), textScale);
 			item.scrollFactor.set();
 			item.fitTo(maxWidth * (str == 'Skip Time' ? 0.5 : 1));
 			item.alpha = 0.6;
