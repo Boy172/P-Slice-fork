@@ -3786,7 +3786,10 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		btnY++;
 		btnY += 20;
-		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Open Chart (Psych/Codename)...', function()
+		var openChartBtn:PsychUIButton = null;
+		var openEventsBtn:PsychUIButton = null;
+		var cneDefBtn:PsychUIButton = null;
+		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Open Chart...', function()
 		{
 			if(!fileDialog.completed) return;
 			upperBox.isMinimized = true;
@@ -3827,6 +3830,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		}, btnWid);
 		btn.text.alignment = LEFT;
 		tab_group.add(btn);
+		openChartBtn = btn;
+
 
 		btnY += 20;
 
@@ -3924,7 +3929,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		if(SHOW_EVENT_COLUMN)
 		{
 			btnY += 20;
-			var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Open Events (Psych/Codename)...', function()
+			var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Open Events...', function()
 			{
 				if(!fileDialog.completed) return;
 				upperBox.isMinimized = true;
@@ -4010,10 +4015,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			}, btnWid);
 			btn.text.alignment = LEFT;
 			tab_group.add(btn);
+			openEventsBtn = btn;
+
 		}
 
 		btnY += 20;
-		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Codename Event -> txt...', function()
+		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Codename Event', function()
 		{
 			if(!fileDialog.completed) return;
 			upperBox.isMinimized = true;
@@ -4049,7 +4056,50 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			});
 		}, btnWid);
 		btn.text.alignment = LEFT;
+				cneDefBtn = btn;
+
+		var cneBtn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Codename to Psych...', function()
+		{
+			if(!fileDialog.completed) return;
+			upperBox.isMinimized = true;
+			upperBox.bg.visible = false;
+
+			openSubState(new BasePrompt(420, 260, 'Codename to Psych',
+				function(state:BasePrompt)
+				{
+					var py:Float = state.bg.y + 80;
+					var entries:Array<Array<Dynamic>> = [
+						['Chart', null],
+						['events.json', null],
+						['Event definition -> txt', cneDefBtn]
+					];
+					var entryIdx:Int = 0;
+					for (entry in entries)
+					{
+						var src:PsychUIButton = entry[1];
+						var which:Int = entryIdx++;
+						var b:PsychUIButton = new PsychUIButton(0, py, entry[0], function()
+						{
+							state.close();
+							if(which == 0) codenameChartFlow();
+							else if(which == 1) codenameEventsFlow();
+							else if(src != null && src.onClick != null) src.onClick();
+						}, 300, 30);
+						b.screenCenter(X);
+						b.cameras = state.cameras;
+						state.add(b);
+						py += 40;
+					}
+					var cancel:PsychUIButton = new PsychUIButton(0, py + 5, 'Cancel', state.close);
+					cancel.screenCenter(X);
+					cancel.cameras = state.cameras;
+					state.add(cancel);
+				}
+			));
+		}, btnWid);
+		btn.text.alignment = LEFT;
 		tab_group.add(btn);
+
 
 		btnY++;
 		btnY += 20;
@@ -5087,6 +5137,174 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	}
 
 	var cneSaveName:String = null;
+
+	function askYesNo(title:String, onYes:Void->Void, onNo:Void->Void):Void
+	{
+		openSubState(new BasePrompt(420, 190, title,
+			function(state:BasePrompt)
+			{
+				var yes:PsychUIButton = new PsychUIButton(0, state.bg.y + 110, 'Yes', function()
+				{
+					state.close();
+					onYes();
+				});
+				yes.screenCenter(X);
+				yes.x -= 70;
+				yes.cameras = state.cameras;
+				state.add(yes);
+
+				var no:PsychUIButton = new PsychUIButton(0, state.bg.y + 110, 'No', function()
+				{
+					state.close();
+					onNo();
+				});
+				no.screenCenter(X);
+				no.x += 70;
+				no.cameras = state.cameras;
+				state.add(no);
+			}
+		));
+	}
+
+	function codenameChartFlow():Void
+	{
+		if(!fileDialog.completed) return;
+		upperBox.isMinimized = true;
+		upperBox.bg.visible = false;
+
+		fileDialog.open('chart.json', 'Open a Codename Engine chart', function()
+		{
+			var chart:Dynamic = null;
+			var diffName:String = '';
+			try
+			{
+				chart = Json.parse(fileDialog.data);
+				var filePath:String = fileDialog.path.replace('\\', '/');
+				diffName = filePath.substr(filePath.lastIndexOf('/') + 1);
+				if(diffName.lastIndexOf('.') > 0) diffName = diffName.substr(0, diffName.lastIndexOf('.'));
+			}
+			catch(e:Exception)
+			{
+				showOutput('Error: ${e.message}', true);
+				return;
+			}
+			if(!CodenameChart.isChart(chart))
+			{
+				showOutput('Error: File loaded is not a Codename Engine chart.', true);
+				return;
+			}
+
+			var finish:Dynamic->Array<Dynamic>->Void = function(meta:Dynamic, extra:Array<Dynamic>)
+			{
+				try
+				{
+					var converted:SwagSong = CodenameChart.convertPicked(chart, diffName, meta, extra);
+					#if sys
+					fileDialog.openDirectory('Save Converted Psych JSON', function()
+					{
+						var path:String = fileDialog.path.replace('\\', '/');
+						if(!path.endsWith('/')) path += '/';
+						var chartName:String = Paths.formatToSongPath(converted.song) + '-' + Paths.formatToSongPath(diffName) + '.json';
+						overwriteSavedSomething = false;
+						overwriteCheck(path + chartName, chartName, PsychJsonPrinter.print(converted, ['sectionNotes', 'events']), function()
+						{
+							if(overwriteSavedSomething)
+								showOutput('Converted chart saved to: ${fileDialog.path}/$chartName');
+						}, true);
+					});
+					#else
+					showOutput('Saving converted charts is not supported on this platform.', true);
+					#end
+				}
+				catch(e:Exception)
+				{
+					showOutput('Error: ${e.message}', true);
+					trace(e.stack);
+				}
+			};
+
+			var askEvents:Dynamic->Void = function(meta:Dynamic)
+			{
+				askYesNo('Add an events.json?', function()
+				{
+					fileDialog.open('events.json', 'Open the Codename events.json', function()
+					{
+						try
+						{
+							var data:Dynamic = Json.parse(fileDialog.data);
+							var raw:Dynamic = Std.isOfType(data, Array) ? data : Reflect.field(data, 'events');
+							if(!Std.isOfType(raw, Array))
+							{
+								showOutput('Error: File loaded is not a Codename events.json.', true);
+								return;
+							}
+							var list:Array<Dynamic> = raw;
+							finish(meta, list);
+						}
+						catch(e:Exception)
+						{
+							showOutput('Error: ${e.message}', true);
+						}
+					});
+				}, function() finish(meta, null));
+			};
+
+			askYesNo('Add a meta.json?', function()
+			{
+				fileDialog.open('meta.json', 'Open the Codename meta.json', function()
+				{
+					try
+					{
+						askEvents(Json.parse(fileDialog.data));
+					}
+					catch(e:Exception)
+					{
+						showOutput('Error: ${e.message}', true);
+					}
+				});
+			}, function() askEvents(null));
+		});
+	}
+
+	function codenameEventsFlow():Void
+	{
+		if(!fileDialog.completed) return;
+		upperBox.isMinimized = true;
+		upperBox.bg.visible = false;
+
+		fileDialog.open('events.json', 'Open the Codename events.json', function()
+		{
+			try
+			{
+				var data:Dynamic = Json.parse(fileDialog.data);
+				if(!CodenameChart.isEventsFile(data))
+				{
+					showOutput('Error: File loaded is not a Codename events.json.', true);
+					return;
+				}
+				var converted:SwagSong = CodenameChart.convertEventsFile(data);
+				#if sys
+				fileDialog.openDirectory('Save Converted Psych events.json', function()
+				{
+					var path:String = fileDialog.path.replace('\\', '/');
+					if(!path.endsWith('/')) path += '/';
+					overwriteSavedSomething = false;
+					overwriteCheck(path + 'events.json', 'events.json', PsychJsonPrinter.print({events: converted.events, format: 'psych_v1'}, ['events']), function()
+					{
+						if(overwriteSavedSomething)
+							showOutput('Converted events saved to: ${fileDialog.path}/events.json');
+					}, true);
+				});
+				#else
+				showOutput('Saving converted events is not supported on this platform.', true);
+				#end
+			}
+			catch(e:Exception)
+			{
+				showOutput('Error: ${e.message}', true);
+			}
+		});
+	}
 
 	function cneChartName(path:String, chart:SwagSong):String
 	{
