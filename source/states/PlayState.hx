@@ -2442,7 +2442,7 @@ public function openChartEditor()
 	DiscordClient.resetClientID();
 	#end
 
-	MusicBeatState.switchState(new ChartingState(!chartingMode));
+	MusicBeatState.switchState(states.editors.MobileChartingState.open(!chartingMode));
 	chartingMode = true;
 }
 
