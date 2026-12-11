@@ -5,7 +5,8 @@ import haxe.io.Path;
 import backend.Song.SwagSong;
 import backend.Song.SwagSection;
 
-typedef CneEvent = {name:String, time:Float, params:Array<Dynamic>};
+typedef CneEvent = {name:String, time:Float, params:Array<Dynamic>, ?ext:Bool};
+typedef CneResult = {chart:SwagSong, events:Array<Dynamic>};
 typedef CneOut = {t:Float, list:Array<Array<String>>};
 
 class CodenameChart
@@ -121,7 +122,7 @@ class CodenameChart
 		return [];
 	}
 
-	static function normalizeEvents(raw:Array<Dynamic>):Array<CneEvent>
+	static function normalizeEvents(raw:Array<Dynamic>, ?ext:Bool = false):Array<CneEvent>
 	{
 		var legacyNames:Map<Int, String> = [-1 => 'HScript Call', 0 => 'Unknown', 1 => 'Camera Movement', 2 => 'BPM Change', 3 => 'Alt Animation Toggle'];
 		var out:Array<CneEvent> = [];
@@ -146,7 +147,7 @@ class CodenameChart
 				for (p in arr)
 					params.push(p);
 			}
-			out.push({name: name, time: num(Reflect.field(e, 'time'), 0), params: params});
+			out.push({name: name, time: num(Reflect.field(e, 'time'), 0), params: params, ext: ext});
 		}
 		out.sort(function(a:CneEvent, b:CneEvent) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		return out;
@@ -176,26 +177,17 @@ class CodenameChart
 	static function strumType(types:Array<Int>, idx:Int):Int
 		return (idx >= 0 && idx < types.length) ? types[idx] : 0;
 
-	static function cameraMovement(p:Array<Dynamic>, types:Array<Int>, always:Bool):Array<Array<String>>
+	static function cameraMovement(p:Array<Dynamic>, types:Array<Int>):Array<Array<String>>
 	{
-		var idx:Int = Std.int(num(p[0], 0));
-		var char:String = focusChar(strumType(types, idx));
-		var tween:Bool = p.length > 1 ? flag(p[1], true) : true;
-		var steps:Float = p.length > 2 ? num(p[2], 4) : 4;
-		var ease:String = p.length > 3 ? str(p[3]) : 'CLASSIC';
-		var dir:String = p.length > 4 ? str(p[4]) : 'In';
-		var ox:Float = p.length > 5 ? num(p[5], 0) : 0;
-		var oy:Float = p.length > 6 ? num(p[6], 0) : 0;
-		var token:String = !tween ? 'INSTANT' : (ease == '' ? 'CLASSIC' : easeToken(ease, dir));
-		var plain:Bool = token == 'CLASSIC' && ox == 0 && oy == 0;
-		if (plain && !always)
-			return null;
-		var v1:String = char;
-		if (ox != 0 || oy != 0)
-			v1 = char + ',' + fnum(ox) + ',' + fnum(oy);
-		if (token == 'CLASSIC')
-			return [['FocusCamera', v1, '']];
-		return [['FocusCamera', v1, token == 'INSTANT' ? '0,INSTANT' : fnum(steps) + ',' + token]];
+		var values:Array<String> = [];
+		for (i in 0...p.length)
+			values.push(str(p[i]));
+		if (values.length == 0)
+			values.push('0');
+		if (types != null)
+			values[0] = Std.string(strumType(types, Std.int(num(p[0], 0))));
+		var half:Int = Math.ceil(values.length / 2);
+		return [['Camera Movement', values.slice(0, half).join(','), values.slice(half).join(',')]];
 	}
 
 	static function convertEvent(ev:CneEvent, types:Array<Int>, scrollSpeed:Float, bpm:Float, beatsPerMeasure:Float):Array<Array<String>>
@@ -203,15 +195,14 @@ class CodenameChart
 		var p:Array<Dynamic> = ev.params;
 		switch (ev.name)
 		{
-			case 'Camera Movement' | 'BPM Change' | 'Continuous BPM Change' | 'Alt Animation Toggle' | 'Time Signature Change':
+			case 'BPM Change' | 'Continuous BPM Change' | 'Alt Animation Toggle' | 'Time Signature Change':
 				return null;
 			case 'Add Camera Zoom':
 				var amount:String = str(p[0]);
 				var cam:String = p.length > 1 ? str(p[1]) : 'camGame';
 				return [['Add Camera Zoom', cam == 'camHUD' ? '0' : amount, cam == 'camHUD' ? amount : '0']];
 			case 'Camera Bop':
-				var a:Float = p.length > 0 ? num(p[0], 0.1) : 0.1;
-				return [['Add Camera Zoom', fzoom(0.015 * a), fzoom(0.03 * a)]];
+				return [['Camera Bop', p.length > 0 ? str(p[0]) : '0.1', '']];
 			case 'Camera Zoom':
 				var ztween:Bool = flag(p[0], true);
 				var zoom:Float = num(p[1], 1);
@@ -296,7 +287,7 @@ class CodenameChart
 
 	static function pushOut(out:Array<CneOut>, t:Float, items:Array<Array<String>>):Void
 	{
-		if (items == null)
+		if (items == null || out == null)
 			return;
 		for (item in items)
 		{
@@ -330,7 +321,7 @@ class CodenameChart
 		{
 			if (ev.name == 'Camera Movement')
 			{
-				pushOut(out, ev.time, cameraMovement(ev.params, [0, 1, 2], true));
+				pushOut(out, ev.time, cameraMovement(ev.params, null));
 				continue;
 			}
 			pushOut(out, ev.time, convertEvent(ev, [0, 1, 2], 2, 100, 4));
@@ -396,8 +387,12 @@ class CodenameChart
 		return lo;
 	}
 
-	public static function convertPicked(chart:Dynamic, diffName:String, ?meta:Dynamic, ?extraEvents:Array<Dynamic>):SwagSong
-		return convert(chart, diffName, null, {diff: diffName, meta: meta, events: extraEvents});
+	public static function convertPicked(chart:Dynamic, diffName:String, ?meta:Dynamic, ?extraEvents:Array<Dynamic>):CneResult
+	{
+		var extOut:Array<CneOut> = [];
+		var song:SwagSong = convert(chart, diffName, null, {diff: diffName, meta: meta, events: extraEvents, extOut: extOut});
+		return {chart: song, events: toPsychEvents(extOut)};
+	}
 
 	public static function convert(chart:Dynamic, ?nameForError:String, ?sourcePath:String, ?picked:Dynamic):SwagSong
 	{
@@ -489,17 +484,19 @@ class CodenameChart
 			for (e in ce)
 				rawEvents.push(e);
 		}
+		var evts:Array<CneEvent> = normalizeEvents(rawEvents);
+		var extOut:Array<CneOut> = picked != null ? Reflect.field(picked, 'extOut') : null;
 		if (picked != null)
 		{
 			var pe:Array<Dynamic> = Reflect.field(picked, 'events');
 			if (pe != null)
-				for (e in pe)
-					rawEvents.push(e);
+				for (e in normalizeEvents(pe, true))
+					evts.push(e);
 		}
 		else if (sp != null)
-			for (e in findGlobalEvents(sp))
-				rawEvents.push(e);
-		var evts:Array<CneEvent> = normalizeEvents(rawEvents);
+			for (e in normalizeEvents(findGlobalEvents(sp)))
+				evts.push(e);
+		evts.sort(function(a:CneEvent, b:CneEvent) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 
 		var endTime:Float = 0;
 		for (sl in strumLines)
@@ -573,12 +570,12 @@ class CodenameChart
 						beats = beatsFromSignature(ev.params, beats);
 					case 'Camera Movement':
 						camTarget = Std.int(num(ev.params[0], 0));
-						pushOut(out, ev.time, cameraMovement(ev.params, types, false));
+						pushOut(ev.ext == true ? extOut : out, ev.time, cameraMovement(ev.params, types));
 					case 'Alt Animation Toggle':
 						var ai:Array<Dynamic> = altInfo(ev.params);
 						altStates.set(ai[0], ai[1]);
 					default:
-						pushOut(out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm, baseBeats));
+						pushOut(ev.ext == true ? extOut : out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm, baseBeats));
 				}
 			}
 
@@ -615,12 +612,12 @@ class CodenameChart
 						pendingBeats = beatsFromSignature(ev.params, beats);
 					case 'Camera Movement':
 						camTarget = Std.int(num(ev.params[0], 0));
-						pushOut(out, ev.time, cameraMovement(ev.params, types, true));
+						pushOut(ev.ext == true ? extOut : out, ev.time, cameraMovement(ev.params, types));
 					case 'Alt Animation Toggle':
 						var ai:Array<Dynamic> = altInfo(ev.params);
 						altStates.set(ai[0], ai[1]);
 					default:
-						pushOut(out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm, baseBeats));
+						pushOut(ev.ext == true ? extOut : out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm, baseBeats));
 				}
 			}
 			t = t1;
