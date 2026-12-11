@@ -155,31 +155,115 @@ class CodenameChart
 	static function charForType(type:Int):String
 		return type == 1 ? 'bf' : (type == 2 ? 'gf' : 'dad');
 
-	static function convertEvent(ev:CneEvent, types:Array<Int>, scrollSpeed:Float, bpm:Float):Array<Array<String>>
+	static function fnum(v:Float):String
+		return str(round2(v));
+
+	static function fzoom(v:Float):String
+		return str(Math.round(v * 10000) / 10000);
+
+	static function easeToken(ease:String, dir:String):String
+	{
+		if (ease == null || ease == '')
+			return '';
+		var low:String = ease.toLowerCase();
+		if (low == 'classic')
+			return 'CLASSIC';
+		if (low == 'linear')
+			return 'linear';
+		return ease + ((dir == null || dir == '') ? 'In' : dir);
+	}
+
+	static function strumType(types:Array<Int>, idx:Int):Int
+		return (idx >= 0 && idx < types.length) ? types[idx] : 0;
+
+	static function cameraMovement(p:Array<Dynamic>, types:Array<Int>, always:Bool):Array<Array<String>>
+	{
+		var idx:Int = Std.int(num(p[0], 0));
+		var char:String = focusChar(strumType(types, idx));
+		var tween:Bool = p.length > 1 ? flag(p[1], true) : true;
+		var steps:Float = p.length > 2 ? num(p[2], 4) : 4;
+		var ease:String = p.length > 3 ? str(p[3]) : 'CLASSIC';
+		var dir:String = p.length > 4 ? str(p[4]) : 'In';
+		var ox:Float = p.length > 5 ? num(p[5], 0) : 0;
+		var oy:Float = p.length > 6 ? num(p[6], 0) : 0;
+		var token:String = !tween ? 'INSTANT' : (ease == '' ? 'CLASSIC' : easeToken(ease, dir));
+		var plain:Bool = token == 'CLASSIC' && ox == 0 && oy == 0;
+		if (plain && !always)
+			return null;
+		var v1:String = char;
+		if (ox != 0 || oy != 0)
+			v1 = char + ',' + fnum(ox) + ',' + fnum(oy);
+		if (token == 'CLASSIC')
+			return [['FocusCamera', v1, '']];
+		return [['FocusCamera', v1, token == 'INSTANT' ? '0,INSTANT' : fnum(steps) + ',' + token]];
+	}
+
+	static function convertEvent(ev:CneEvent, types:Array<Int>, scrollSpeed:Float, bpm:Float, beatsPerMeasure:Float):Array<Array<String>>
 	{
 		var p:Array<Dynamic> = ev.params;
 		switch (ev.name)
 		{
-			case 'Camera Movement' | 'BPM Change' | 'Alt Animation Toggle' | 'Time Signature Change':
+			case 'Camera Movement' | 'BPM Change' | 'Continuous BPM Change' | 'Alt Animation Toggle' | 'Time Signature Change':
 				return null;
 			case 'Add Camera Zoom':
 				var amount:String = str(p[0]);
-				var cam:String = str(p[1]);
-				return [['Add Camera Zoom', cam == 'camGame' ? amount : '0', cam == 'camHUD' ? amount : '0']];
+				var cam:String = p.length > 1 ? str(p[1]) : 'camGame';
+				return [['Add Camera Zoom', cam == 'camHUD' ? '0' : amount, cam == 'camHUD' ? amount : '0']];
+			case 'Camera Bop':
+				var a:Float = p.length > 0 ? num(p[0], 0.1) : 0.1;
+				return [['Add Camera Zoom', fzoom(0.015 * a), fzoom(0.03 * a)]];
+			case 'Camera Zoom':
+				var ztween:Bool = flag(p[0], true);
+				var zoom:Float = num(p[1], 1);
+				var zcam:String = p.length > 2 ? str(p[2]) : 'camGame';
+				var zsteps:Float = p.length > 3 ? num(p[3], 4) : 4;
+				var zease:String = p.length > 4 ? str(p[4]) : 'linear';
+				var zdir:String = p.length > 5 ? str(p[5]) : 'In';
+				var zmode:String = p.length > 6 ? str(p[6]) : 'direct';
+				if (zcam == 'camHUD')
+					return [['Set Property', 'camHUD.zoom', str(zoom)]];
+				var ztoken:String = !ztween ? 'INSTANT' : (zease == '' || zease.toLowerCase() == 'classic' ? 'linear' : easeToken(zease, zdir));
+				return [['ZoomCamera', str(zoom) + ',' + (zmode == '' ? 'direct' : zmode), (ztween ? fnum(zsteps) : '0') + ',' + ztoken]];
+			case 'Camera Modulo Change':
+				var interval:Float = p.length > 0 ? num(p[0], 4) : 4;
+				var strength:Float = p.length > 1 ? num(p[1], 1) : 1;
+				var every:String = p.length > 2 ? str(p[2]).toUpperCase() : 'BEAT';
+				var offs:Float = every == 'MEASURE' ? beatsPerMeasure : (every == 'STEP' ? 0.25 : 1);
+				return [['Set Camera Bopping', fnum(interval * offs), str(strength)]];
+			case 'Camera Flash':
+				var rev:Bool = flag(p[0], false);
+				var color:String = p.length > 1 ? str(p[1]) : '#FFFFFF';
+				var fsteps:Float = p.length > 2 ? num(p[2], 4) : 4;
+				var fcam:String = p.length > 3 ? str(p[3]) : 'camHUD';
+				return [['Camera Flash', color, fnum(fsteps * 60 / bpm / 4) + ',' + fcam + ',' + (rev ? 'true' : 'false')]];
+			case 'Character Change':
+				var cidx:Int = Std.int(num(p[0], 0));
+				return [['Change Character', charForType(strumType(types, cidx)), p.length > 2 ? str(p[2]) : '']];
 			case 'Play Animation':
 				var idx:Int = Std.int(num(p[0], 0));
-				var char:String = idx >= 0 && idx < types.length ? charForType(types[idx]) : 'dad';
-				return [['Play Animation', str(p[1]), char]];
+				return [['Play Animation', str(p[1]), charForType(strumType(types, idx))]];
 			case 'Scroll Speed Change':
-				var tween:Bool = flag(p[0], false);
-				var newSpeed:Float = num(p[1], scrollSpeed);
-				var steps:Float = num(p[2], 4);
-				var mult:Float = scrollSpeed > 0 ? round2(newSpeed / scrollSpeed) : 1;
-				var time:Float = tween ? round2(steps * 60000 / bpm / 4 / 1000) : 0;
-				return [['Change Scroll Speed', str(mult), str(time)]];
+				var tween:Bool = flag(p[0], true);
+				var newSpeed:Float = num(p[1], 1);
+				var steps:Float = p.length > 2 ? num(p[2], 4) : 4;
+				var sease:String = p.length > 3 ? str(p[3]) : 'linear';
+				var sdir:String = p.length > 4 ? str(p[4]) : 'In';
+				var mult:Bool = p.length > 5 ? flag(p[5], false) : false;
+				var stoken:String = !tween ? 'INSTANT' : (sease == '' ? 'linear' : easeToken(sease, sdir));
+				return [['ScrollSpeed', str(newSpeed) + ',' + (tween ? fnum(steps) : '0') + ',' + stoken, 'both,' + (mult ? 'false' : 'true')]];
 			case 'Camera Position':
 				if (p.length >= 2)
-					return [['Camera Follow Pos', str(p[0]), str(p[1])]];
+				{
+					var ptween:Bool = p.length > 2 ? flag(p[2], true) : true;
+					var psteps:Float = p.length > 3 ? num(p[3], 4) : 4;
+					var pease:String = p.length > 4 ? str(p[4]) : 'CLASSIC';
+					var pdir:String = p.length > 5 ? str(p[5]) : 'In';
+					var ptoken:String = !ptween ? 'INSTANT' : (pease == '' ? 'CLASSIC' : easeToken(pease, pdir));
+					var v1:String = 'position,' + str(p[0]) + ',' + str(p[1]);
+					if (ptoken == 'CLASSIC')
+						return [['FocusCamera', v1, '']];
+					return [['FocusCamera', v1, ptoken == 'INSTANT' ? '0,INSTANT' : fnum(psteps) + ',' + ptoken]];
+				}
 		}
 
 		var n:Int = p.length;
@@ -189,6 +273,22 @@ class CodenameChart
 		for (i in 0...n)
 			(i < half ? first : second).push(str(p[i]));
 		return [[ev.name, first.join(','), second.join(',')]];
+	}
+
+	static function altInfo(p:Array<Dynamic>):Array<Dynamic>
+	{
+		if (p.length > 0 && Std.isOfType(p[0], Bool))
+			return [Std.int(num(p[2], 0)), flag(p[0], true), p.length > 1 ? flag(p[1], true) : true];
+		return [Std.int(num(p[0], 0)), flag(p[1], true), true];
+	}
+
+	static function beatsFromSignature(p:Array<Dynamic>, cur:Float):Float
+	{
+		var n:Float = num(p[0], cur);
+		var d:Float = num(p[1], 4);
+		if (n <= 0 || d <= 0)
+			return cur;
+		return flag(p[2], false) ? n : n * 4 / d;
 	}
 
 	static function focusChar(type:Int):String
@@ -230,12 +330,10 @@ class CodenameChart
 		{
 			if (ev.name == 'Camera Movement')
 			{
-				var idx:Int = Std.int(num(ev.params[0], 0));
-				var type:Int = idx == 1 ? 1 : (idx == 2 ? 2 : 0);
-				pushOut(out, ev.time, [['FocusCamera', focusChar(type), '']]);
+				pushOut(out, ev.time, cameraMovement(ev.params, [0, 1, 2], true));
 				continue;
 			}
-			pushOut(out, ev.time, convertEvent(ev, [0, 1, 2], 2, 100));
+			pushOut(out, ev.time, convertEvent(ev, [0, 1, 2], 2, 100, 4));
 		}
 		return toPsychEvents(out);
 	}
@@ -298,13 +396,20 @@ class CodenameChart
 		return lo;
 	}
 
-	public static function convert(chart:Dynamic, ?nameForError:String, ?sourcePath:String):SwagSong
+	public static function convertPicked(chart:Dynamic, diffName:String, ?meta:Dynamic, ?extraEvents:Array<Dynamic>):SwagSong
+		return convert(chart, diffName, null, {diff: diffName, meta: meta, events: extraEvents});
+
+	public static function convert(chart:Dynamic, ?nameForError:String, ?sourcePath:String, ?picked:Dynamic):SwagSong
 	{
 		var sp:String = sourcePath != null ? sourcePath.replace('\\', '/') : null;
 		var diffName:String = sp != null ? Path.withoutExtension(Path.withoutDirectory(sp)) : '';
+		if (picked != null)
+			diffName = str(Reflect.field(picked, 'diff'));
 
 		var meta:Dynamic = {};
 		var fileMeta:Dynamic = sp != null ? findMeta(sp, diffName) : null;
+		if (picked != null)
+			fileMeta = Reflect.field(picked, 'meta');
 		if (fileMeta != null)
 			for (f in Reflect.fields(fileMeta))
 				Reflect.setField(meta, f, Reflect.field(fileMeta, f));
@@ -315,6 +420,8 @@ class CodenameChart
 					Reflect.setField(meta, f, Reflect.field(inlineMeta, f));
 
 		var songName:String = str(Reflect.field(meta, 'name'));
+		if (songName == '')
+			songName = str(Reflect.field(meta, 'displayName'));
 		if (songName == '' && sp != null)
 		{
 			var d:String = Path.directory(sp);
@@ -382,7 +489,14 @@ class CodenameChart
 			for (e in ce)
 				rawEvents.push(e);
 		}
-		if (sp != null)
+		if (picked != null)
+		{
+			var pe:Array<Dynamic> = Reflect.field(picked, 'events');
+			if (pe != null)
+				for (e in pe)
+					rawEvents.push(e);
+		}
+		else if (sp != null)
 			for (e in findGlobalEvents(sp))
 				rawEvents.push(e);
 		var evts:Array<CneEvent> = normalizeEvents(rawEvents);
@@ -448,7 +562,7 @@ class CodenameChart
 				ptr++;
 				switch (ev.name)
 				{
-					case 'BPM Change':
+					case 'BPM Change' | 'Continuous BPM Change':
 						var v:Float = num(ev.params[0], curBpm);
 						if (v > 0 && v != curBpm)
 						{
@@ -456,16 +570,15 @@ class CodenameChart
 							changed = true;
 						}
 					case 'Time Signature Change':
-						var num1:Float = num(ev.params[0], beats);
-						var den:Float = num(ev.params[1], 4);
-						if (num1 > 0 && den > 0)
-							beats = num1 * 4 / den;
+						beats = beatsFromSignature(ev.params, beats);
 					case 'Camera Movement':
 						camTarget = Std.int(num(ev.params[0], 0));
+						pushOut(out, ev.time, cameraMovement(ev.params, types, false));
 					case 'Alt Animation Toggle':
-						altStates.set(Std.int(num(ev.params[0], 0)), flag(ev.params[1], true));
+						var ai:Array<Dynamic> = altInfo(ev.params);
+						altStates.set(ai[0], ai[1]);
 					default:
-						pushOut(out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm));
+						pushOut(out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm, baseBeats));
 				}
 			}
 
@@ -494,23 +607,20 @@ class CodenameChart
 				ptr++;
 				switch (ev.name)
 				{
-					case 'BPM Change':
+					case 'BPM Change' | 'Continuous BPM Change':
 						var v:Float = num(ev.params[0], curBpm);
 						if (v > 0)
 							pendingBpm = v;
 					case 'Time Signature Change':
-						var num1:Float = num(ev.params[0], beats);
-						var den:Float = num(ev.params[1], 4);
-						if (num1 > 0 && den > 0)
-							pendingBeats = num1 * 4 / den;
+						pendingBeats = beatsFromSignature(ev.params, beats);
 					case 'Camera Movement':
 						camTarget = Std.int(num(ev.params[0], 0));
-						var mt:Int = (camTarget >= 0 && camTarget < types.length) ? types[camTarget] : 0;
-						pushOut(out, ev.time, [['FocusCamera', focusChar(mt), '']]);
+						pushOut(out, ev.time, cameraMovement(ev.params, types, true));
 					case 'Alt Animation Toggle':
-						altStates.set(Std.int(num(ev.params[0], 0)), flag(ev.params[1], true));
+						var ai:Array<Dynamic> = altInfo(ev.params);
+						altStates.set(ai[0], ai[1]);
 					default:
-						pushOut(out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm));
+						pushOut(out, ev.time, convertEvent(ev, types, scrollSpeed, curBpm, baseBeats));
 				}
 			}
 			t = t1;
