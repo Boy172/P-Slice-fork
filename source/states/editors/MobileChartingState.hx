@@ -1537,13 +1537,12 @@ class MobileChartingState extends MusicBeatState
 				var data:Int = Std.int(n[1]) % 8;
 				if (data < 0)
 					data += 8;
-				var gotta:Bool = data < 4 ? s.mustHitSection : !s.mustHitSection;
 				var t:Float = n[0];
 				var l:Float = (n[2] == null) ? 0 : n[2];
 				if (Math.isNaN(l) || l < 0)
 					l = 0;
 				var ty:String = Std.isOfType(n[3], String) ? n[3] : '';
-				ents.push({t: t, c: (gotta ? 4 : 0) + (data % 4), l: l, ty: ty});
+				ents.push({t: t, c: (data < 4 ? 4 : 0) + (data % 4), l: l, ty: ty});
 				if (l > maxLen)
 					maxLen = l;
 			}
@@ -1595,8 +1594,7 @@ class MobileChartingState extends MusicBeatState
 		{
 			var si:Int = secAtTime(e.t);
 			var s:SwagSection = song.notes[si];
-			var gotta:Bool = e.c >= 4;
-			var data:Int = (gotta == s.mustHitSection) ? (e.c % 4) : (4 + e.c % 4);
+			var data:Int = (e.c >= 4) ? (e.c % 4) : (4 + e.c % 4);
 			var arr:Array<Dynamic> = [e.t, data, e.l];
 			if (e.ty != null && e.ty != '')
 				arr.push(e.ty);
@@ -2328,11 +2326,15 @@ class MobileChartingState extends MusicBeatState
 		setPlaying(false);
 		var items:Array<String> = [
 			'Guardar',
-			'Abrir chart...',
+			'Guardar solo eventos',
+			'Abrir chart (Psych/Codename)...',
+			'Importar eventos (Psych/Codename)...',
+			'Datos de la cancion',
+			'Opciones de seccion',
+			'Ajustes',
 			'Jugar desde el inicio',
 			'Jugar desde aqui',
-			'Ajustes de cancion',
-			'Importar eventos de Codename...',
+			'Editor completo (avanzado)',
 			'Salir'
 		];
 		openSubState(new ChartPicker('Menu', items, function(i:Int)
@@ -2342,19 +2344,228 @@ class MobileChartingState extends MusicBeatState
 				case 0:
 					saveChart();
 				case 1:
-					openChartFile();
+					saveEventsOnly();
 				case 2:
-					goToPlayState(false);
+					openChartFile();
 				case 3:
-					goToPlayState(true);
-				case 4:
-					openSettings();
-				case 5:
 					importCodenameEvents();
+				case 4:
+					openSongData();
+				case 5:
+					openSectionOptions();
 				case 6:
+					openSettings();
+				case 7:
+					goToPlayState(false);
+				case 8:
+					goToPlayState(true);
+				case 9:
+					openAdvanced();
+				case 10:
 					exitEditor();
 			}
 		}));
+	}
+
+	function openAdvanced():Void
+	{
+		var go:Void->Void = function()
+		{
+			setPlaying(false);
+			updateChartData();
+			PlayState.SONG.format = 'psych_v1';
+			persistentUpdate = false;
+			MusicBeatState.switchState(new ChartingState());
+		};
+		if (dirty)
+		{
+			openSubState(new ChartPicker('Se abrira con los cambios actuales', ['Abrir editor completo', 'Cancelar'], function(i:Int)
+			{
+				if (i == 0)
+					go();
+			}));
+		}
+		else
+			go();
+	}
+
+	function saveEventsOnly():Void
+	{
+		setPlaying(false);
+		updateChartData();
+		var data:String = PsychJsonPrinter.print({events: PlayState.SONG.events, format: 'psych_v1'}, ['events']);
+		#if mobile
+		StorageUtil.saveContent('events.json', data, false);
+		toast('Guardado: saves/events.json');
+		#else
+		fileDialog.save('events.json', data, function() toast('Eventos guardados'), null, function() toast('Error al guardar'));
+		#end
+	}
+
+	function pickFrom(title:String, list:Array<String>, current:String, apply:String->Void):Void
+	{
+		var items:Array<String> = list.copy();
+		items.sort(function(a:String, b:String) return a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+		var sel:Int = items.indexOf(current);
+		openSubState(new ChartPicker(title, items, function(i:Int)
+		{
+			if (i >= 0 && i < items.length)
+			{
+				pushUndo('song');
+				apply(items[i]);
+				dirty = true;
+				toast(title + ': ' + items[i]);
+			}
+		}, sel));
+	}
+
+	function openSongData():Void
+	{
+		var song:SwagSong = PlayState.SONG;
+		var items:Array<String> = [
+			'Nombre: ' + song.song,
+			'Jugador: ' + song.player1,
+			'Oponente: ' + song.player2,
+			'GF: ' + song.gfVersion,
+			'Escenario: ' + song.stage,
+			'Usa voces: ' + (song.needsVoices ? 'SI' : 'NO'),
+			'Desactivar RGB de notas: ' + (song.disableNoteRGB ? 'SI' : 'NO')
+		];
+		openSubState(new ChartPicker('Datos de la cancion', items, function(i:Int)
+		{
+			var chars:Array<String> = loadFileList('characters/', 'data/characterList.txt');
+			switch (i)
+			{
+				case 0:
+					openSubState(new ChartPrompt('Nombre de la cancion', song.song, function(tx:String)
+					{
+						var v:String = tx.trim();
+						if (v == '')
+							return;
+						pushUndo('song');
+						song.song = v;
+						dirty = true;
+					}));
+				case 1:
+					pickFrom('Jugador', chars, song.player1, function(v:String) song.player1 = v);
+				case 2:
+					pickFrom('Oponente', chars, song.player2, function(v:String) song.player2 = v);
+				case 3:
+					pickFrom('GF', chars, song.gfVersion, function(v:String) song.gfVersion = v);
+				case 4:
+					pickFrom('Escenario', loadFileList('stages/', 'data/stageList.txt'), song.stage, function(v:String) song.stage = v);
+				case 5:
+					pushUndo('song');
+					song.needsVoices = !song.needsVoices;
+					dirty = true;
+					toast('Usa voces: ' + (song.needsVoices ? 'SI' : 'NO'));
+				case 6:
+					pushUndo('song');
+					song.disableNoteRGB = !song.disableNoteRGB;
+					dirty = true;
+					toast('RGB de notas ' + (song.disableNoteRGB ? 'desactivado' : 'activado'));
+			}
+		}));
+	}
+
+	function openSectionOptions():Void
+	{
+		var song:SwagSong = PlayState.SONG;
+		var si:Int = curSec();
+		var s:SwagSection = song.notes[si];
+		var items:Array<String> = [
+			'Ir a la seccion... (1-' + song.notes.length + ')',
+			'Tiempos de esta seccion: ' + s.sectionBeats,
+			'Anadir seccion al final',
+			'Borrar ultima seccion (si esta vacia)',
+			'Copiar notas de otra seccion...',
+			'Camara: ' + camName(s)
+		];
+		openSubState(new ChartPicker('Seccion ' + (si + 1), items, function(i:Int)
+		{
+			switch (i)
+			{
+				case 0:
+					openSubState(new ChartPrompt('Ir a la seccion', Std.string(si + 1), function(tx:String)
+					{
+						var v:Int = Std.int(parsePositive(tx));
+						if (v < 1)
+							return;
+						v = Std.int(Math.min(v, song.notes.length)) - 1;
+						setTime(secStart[v]);
+						syncView();
+					}));
+				case 1:
+					openSubState(new ChartPrompt('Tiempos de la seccion', Std.string(s.sectionBeats), function(tx:String)
+					{
+						var v:Float = parsePositive(tx);
+						if (v < 0)
+							return;
+						pushUndo('beats');
+						applyTimingChange(function() s.sectionBeats = v);
+						dirty = true;
+					}));
+				case 2:
+					pushUndo('section');
+					var last:SwagSection = song.notes[song.notes.length - 1];
+					song.notes.push(newSection(last.mustHitSection, last.sectionBeats, false));
+					rebuildTiming();
+					dirty = true;
+					toast('Seccion anadida');
+				case 3:
+					var lastIdx:Int = song.notes.length - 1;
+					var hasNotes:Bool = false;
+					for (e in ents)
+						if (secAtTime(e.t) >= lastIdx)
+							hasNotes = true;
+					for (e in evs)
+						if (secAtTime(e.t) >= lastIdx)
+							hasNotes = true;
+					if (lastIdx < 1 || hasNotes || secStart[lastIdx] < songLen)
+					{
+						toast('No se puede borrar esa seccion');
+						return;
+					}
+					pushUndo('section');
+					song.notes.pop();
+					rebuildTiming();
+					dirty = true;
+					toast('Seccion borrada');
+				case 4:
+					openSubState(new ChartPrompt('Copiar desde la seccion', Std.string(si), function(tx:String)
+					{
+						var v:Int = Std.int(parsePositive(tx)) - 1;
+						if (v < 0 || v >= song.notes.length || v == si)
+							return;
+						copySectionFrom(v, si);
+					}));
+				case 5:
+					cycleCam(si);
+			}
+		}));
+	}
+
+	function copySectionFrom(from:Int, to:Int):Void
+	{
+		var a:Float = secStart[from];
+		var b:Float = secStart[from + 1];
+		var offset:Float = secStart[to] - a;
+		var c:Float = secStart[to];
+		var d:Float = secStart[to + 1];
+		pushUndo('copy');
+		var fresh:Array<MNoteEnt> = [];
+		for (e in ents)
+			if (e.t >= a && e.t < b)
+			{
+				var nt:Float = e.t + offset;
+				if (nt >= c && nt < d)
+					fresh.push({t: nt, c: e.c, l: e.l, ty: e.ty});
+			}
+		var kept:Array<MNoteEnt> = [for (e in ents) if (!(e.t >= c && e.t < d)) e];
+		ents = kept.concat(fresh);
+		sortEnts();
+		dirty = true;
+		toast('Seccion ' + (from + 1) + ' copiada a ' + (to + 1));
 	}
 
 	function parsePositive(txt:String):Float
@@ -2375,7 +2586,9 @@ class MobileChartingState extends MusicBeatState
 			'Velocidad de notas: ' + song.speed,
 			'Offset de audio (ms): ' + Conductor.offset,
 			'Hitsound: ' + (hitsoundOn ? 'SI' : 'NO'),
-			'Velocidad de reproduccion: ' + playRate + 'x'
+			'Velocidad de reproduccion: ' + playRate + 'x',
+			'Volumen musica: ' + Std.int(FlxG.sound.music.volume * 100) + '%',
+			'Volumen voces: ' + Std.int(vocals.volume * 100) + '%'
 		];
 		openSubState(new ChartPicker('Ajustes', items, function(i:Int)
 		{
@@ -2432,6 +2645,15 @@ class MobileChartingState extends MusicBeatState
 					playRate = rates[(ri + 1) % rates.length];
 					applyRate();
 					toast('Reproduccion a ' + playRate + 'x');
+				case 6:
+					var nv:Float = FlxG.sound.music.volume > 0.9 ? 0.5 : (FlxG.sound.music.volume > 0.4 ? 0 : 1);
+					FlxG.sound.music.volume = nv;
+					toast('Volumen musica ' + Std.int(nv * 100) + '%');
+				case 7:
+					var nv:Float = vocals.volume > 0.9 ? 0.5 : (vocals.volume > 0.4 ? 0 : 1);
+					vocals.volume = nv;
+					opponentVocals.volume = nv;
+					toast('Volumen voces ' + Std.int(nv * 100) + '%');
 			}
 		}));
 	}
@@ -2548,9 +2770,22 @@ class MobileChartingState extends MusicBeatState
 					fileDialog.save(evName + '.txt', txt, function() toast('Descripcion de evento guardada'), null, function() toast('Error al guardar'));
 					#end
 				}
-				else if (CodenameChart.isEventsFile(data))
+				else
 				{
-					var list:Array<Dynamic> = CodenameChart.eventsFromFile(data);
+					var list:Array<Dynamic> = null;
+					if (CodenameChart.isEventsFile(data))
+						list = CodenameChart.eventsFromFile(data);
+					else
+					{
+						var parsed:SwagSong = Song.parseJSON(fileDialog.data, filePath, 'psych_v1', filePath);
+						if (parsed != null)
+							list = parsed.events;
+					}
+					if (list == null || list.length < 1)
+					{
+						toast('No se encontraron eventos en ese archivo');
+						return;
+					}
 					pushUndo('import');
 					var count:Int = 0;
 					for (item in list)
@@ -2567,10 +2802,9 @@ class MobileChartingState extends MusicBeatState
 						evs.push({t: et, list: entry});
 					}
 					sortEvs();
-					toast('Importados ' + count + ' eventos de Codename');
+					dirty = true;
+					toast('Importados ' + count + ' eventos');
 				}
-				else
-					toast('Ese archivo no es de Codename');
 			}
 			catch (e:Dynamic)
 			{
