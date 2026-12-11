@@ -3119,6 +3119,38 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		tab_group.add(susLengthStepper);
 		tab_group.add(strumTimeStepper);
 		tab_group.add(noteTypeDropDown);
+
+		objY += 45;
+		var upBtn:PsychUIButton = new PsychUIButton(objX, objY, 'Move Up', function() shiftSelectedNotes(-1), 130, 30);
+		var downBtn:PsychUIButton = new PsychUIButton(objX + 140, objY, 'Move Down', function() shiftSelectedNotes(1), 130, 30);
+		tab_group.add(new FlxText(upBtn.x, upBtn.y - 15, 200, 'Shift selection by 1 snap step:'));
+		tab_group.add(upBtn);
+		tab_group.add(downBtn);
+	}
+
+	function shiftSelectedNotes(direction:Int):Void
+	{
+		if(isMovingNotes || selectedNotes.length < 1)
+		{
+			showOutput('Select some notes or events first.', true);
+			return;
+		}
+
+		var delta:Float = direction * Conductor.stepCrochet * 16 / curQuant;
+		for (note in selectedNotes)
+		{
+			if(note == null) continue;
+
+			note.setStrumTime(Math.max(-5000, note.strumTime + delta));
+			positionNoteYOnTime(note, curSec);
+
+			if(note.isEvent)
+				cast (note, EventMetaNote).updateEventText();
+		}
+		notes.sort(PlayState.sortByTime);
+		events.sort(PlayState.sortByTime);
+		strumTimeStepper.value = selectedNotes[0].strumTime;
+		softReloadNotes();
 	}
 
 	var mustHitCheckBox:PsychUICheckBox;
@@ -3773,7 +3805,6 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			var func:Void->Void = function()
 			{
 				openNewChart();
-				cneSaveName = null;
 				reloadNotesDropdowns();
 				prepareReload();
 			}
@@ -3786,9 +3817,6 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		btnY++;
 		btnY += 20;
-		var openChartBtn:PsychUIButton = null;
-		var openEventsBtn:PsychUIButton = null;
-		var cneDefBtn:PsychUIButton = null;
 		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Open Chart...', function()
 		{
 			if(!fileDialog.completed) return;
@@ -3800,7 +3828,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				try
 				{
 					var filePath:String = fileDialog.path.replace('\\', '/');
-					var loadedChart:SwagSong = Song.parseJSON(fileDialog.data, filePath.substr(filePath.lastIndexOf('/')), 'psych_v1', filePath);
+					var loadedChart:SwagSong = Song.parseJSON(fileDialog.data, filePath.substr(filePath.lastIndexOf('/')));
 					if(loadedChart == null || !Reflect.hasField(loadedChart, 'song')) //Check if chart is ACTUALLY a chart and valid
 					{
 						showOutput('Error: File loaded is not a Psych Engine/FNF 0.2.x.x chart.', true);
@@ -3810,12 +3838,10 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					var func:Void->Void = function()
 					{
 						loadChart(loadedChart);
-						var fromCne:Bool = Reflect.field(loadedChart, 'format') == 'psych_v1_cne';
-						Song.chartPath = fromCne ? null : fileDialog.path;
-						cneSaveName = fromCne ? cneChartName(fileDialog.path, loadedChart) : null;
+						Song.chartPath = fileDialog.path;
 						reloadNotesDropdowns();
 						prepareReload();
-						showOutput(fromCne ? 'Codename chart converted to Psych! Use Save to store it.' : 'Opened chart "${Song.chartPath}" successfully!');
+						showOutput('Opened chart "${Song.chartPath}" successfully!');
 					}
 					
 					if(!ignoreProgressCheckBox.checked) openSubState(new Prompt('Warning: Any unsaved progress\nwill be lost.', func));
@@ -3830,7 +3856,6 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		}, btnWid);
 		btn.text.alignment = LEFT;
 		tab_group.add(btn);
-		openChartBtn = btn;
 
 
 		btnY += 20;
@@ -3940,7 +3965,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					try
 					{
 						var filePath:String = fileDialog.path.replace('\\', '/');
-						var eventsFile:SwagSong = Song.parseJSON(fileDialog.data, filePath.substr(filePath.lastIndexOf('/')), 'psych_v1', filePath);
+						var eventsFile:SwagSong = Song.parseJSON(fileDialog.data, filePath.substr(filePath.lastIndexOf('/')));
 						if(eventsFile == null || Reflect.hasField(eventsFile, 'scrollSpeed') || eventsFile.events == null)
 						{
 							showOutput('Error: File loaded is not a Psych Engine chart/events file.', true);
@@ -4015,91 +4040,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			}, btnWid);
 			btn.text.alignment = LEFT;
 			tab_group.add(btn);
-			openEventsBtn = btn;
 
 		}
-
-		btnY += 20;
-		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Codename Event', function()
-		{
-			if(!fileDialog.completed) return;
-			upperBox.isMinimized = true;
-			upperBox.bg.visible = false;
-
-			fileDialog.open(function()
-			{
-				try
-				{
-					var filePath:String = fileDialog.path.replace('\\', '/');
-					var def:Dynamic = Json.parse(fileDialog.data);
-					if(!CodenameChart.isEventDefinition(def))
-					{
-						showOutput('Error: File loaded is not a Codename Engine event definition.', true);
-						return;
-					}
-					var evName:String = filePath.substr(filePath.lastIndexOf('/') + 1);
-					if(evName.lastIndexOf('.') > 0) evName = evName.substr(0, evName.lastIndexOf('.'));
-					var text:String = CodenameChart.eventDefinitionToText(evName, def);
-					#if mobile
-					StorageUtil.saveContent('$evName.txt', text);
-					showOutput('Event description saved as "$evName.txt". Put it in custom_events.');
-					#else
-					fileDialog.save('$evName.txt', text,
-						function() showOutput('Event description saved to: ${fileDialog.path}'), null,
-						function() showOutput('Error on saving event description!', true));
-					#end
-				}
-				catch(e:Exception)
-				{
-					showOutput('Error: ${e.message}', true);
-				}
-			});
-		}, btnWid);
-		btn.text.alignment = LEFT;
-				cneDefBtn = btn;
-
-		var cneBtn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Codename to Psych...', function()
-		{
-			if(!fileDialog.completed) return;
-			upperBox.isMinimized = true;
-			upperBox.bg.visible = false;
-
-			openSubState(new BasePrompt(420, 260, 'Codename to Psych',
-				function(state:BasePrompt)
-				{
-					var py:Float = state.bg.y + 80;
-					var entries:Array<Array<Dynamic>> = [
-						['Chart', null],
-						['events.json', null],
-						['Event definition -> txt', cneDefBtn]
-					];
-					var entryIdx:Int = 0;
-					for (entry in entries)
-					{
-						var src:PsychUIButton = entry[1];
-						var which:Int = entryIdx++;
-						var b:PsychUIButton = new PsychUIButton(0, py, entry[0], function()
-						{
-							state.close();
-							if(which == 0) codenameChartFlow();
-							else if(which == 1) codenameEventsFlow();
-							else if(src != null && src.onClick != null) src.onClick();
-						}, 300, 30);
-						b.screenCenter(X);
-						b.cameras = state.cameras;
-						state.add(b);
-						py += 40;
-					}
-					var cancel:PsychUIButton = new PsychUIButton(0, py + 5, 'Cancel', state.close);
-					cancel.screenCenter(X);
-					cancel.cameras = state.cameras;
-					state.add(cancel);
-				}
-			));
-		}, btnWid);
-		btn.text.alignment = LEFT;
-		tab_group.add(btn);
-
 
 		btnY++;
 		btnY += 20;
@@ -4514,7 +4456,43 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		},btnWid);
 		btn.text.alignment = LEFT;
 		tab_group.add(btn);
-		
+
+		btnY += 20;
+		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Codename to Psych...', function()
+		{
+			if(!fileDialog.completed) return;
+			upperBox.isMinimized = true;
+			upperBox.bg.visible = false;
+
+			openSubState(new BasePrompt(420, 260, 'Codename to Psych',
+				function(state:BasePrompt)
+				{
+					var py:Float = state.bg.y + 80;
+					var labels:Array<String> = ['Chart', 'events.json', 'Event definition -> txt'];
+					for (i in 0...labels.length)
+					{
+						var b:PsychUIButton = new PsychUIButton(0, py, labels[i], function()
+						{
+							state.close();
+							if(i == 0) codenameChartFlow();
+							else if(i == 1) codenameEventsFlow();
+							else codenameDefinitionFlow();
+						}, 300, 30);
+						b.screenCenter(X);
+						b.cameras = state.cameras;
+						state.add(b);
+						py += 40;
+					}
+					var cancel:PsychUIButton = new PsychUIButton(0, py + 5, 'Cancel', state.close);
+					cancel.screenCenter(X);
+					cancel.cameras = state.cameras;
+					state.add(cancel);
+				}
+			));
+		}, btnWid);
+		btn.text.alignment = LEFT;
+		tab_group.add(btn);
+
 		btnY += 20;
 		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Update (Legacy)...', function()
 		{
@@ -5136,7 +5114,41 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			PlayState.SONG.events.push(event.songData);
 	}
 
-	var cneSaveName:String = null;
+	function codenameDefinitionFlow():Void
+	{
+		if(!fileDialog.completed) return;
+		upperBox.isMinimized = true;
+		upperBox.bg.visible = false;
+
+		fileDialog.open(function()
+		{
+			try
+			{
+				var filePath:String = fileDialog.path.replace('\\', '/');
+				var def:Dynamic = Json.parse(fileDialog.data);
+				if(!CodenameChart.isEventDefinition(def))
+				{
+					showOutput('Error: File loaded is not a Codename Engine event definition.', true);
+					return;
+				}
+				var evName:String = filePath.substr(filePath.lastIndexOf('/') + 1);
+				if(evName.lastIndexOf('.') > 0) evName = evName.substr(0, evName.lastIndexOf('.'));
+				var text:String = CodenameChart.eventDefinitionToText(evName, def);
+				#if mobile
+				StorageUtil.saveContent('$evName.txt', text);
+				showOutput('Event description saved as "$evName.txt". Put it in custom_events.');
+				#else
+				fileDialog.save('$evName.txt', text,
+					function() showOutput('Event description saved to: ${fileDialog.path}'), null,
+					function() showOutput('Error on saving event description!', true));
+				#end
+			}
+			catch(e:Exception)
+			{
+				showOutput('Error: ${e.message}', true);
+			}
+		});
+	}
 
 	function askYesNo(title:String, onYes:Void->Void, onNo:Void->Void):Void
 	{
@@ -5198,7 +5210,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			{
 				try
 				{
-					var converted:SwagSong = CodenameChart.convertPicked(chart, diffName, meta, extra);
+					var result:CneResult = CodenameChart.convertPicked(chart, diffName, meta, extra);
+					var converted:SwagSong = result.chart;
 					#if sys
 					fileDialog.openDirectory('Save Converted Psych JSON', function()
 					{
@@ -5210,6 +5223,15 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 						{
 							if(overwriteSavedSomething)
 								showOutput('Converted chart saved to: ${fileDialog.path}/$chartName');
+							if(result.events.length > 0)
+							{
+								overwriteSavedSomething = false;
+								overwriteCheck(path + 'events.json', 'events.json', PsychJsonPrinter.print({events: result.events, format: 'psych_v1'}, ['events']), function()
+								{
+									if(overwriteSavedSomething)
+										showOutput('Converted chart and events.json saved to: ${fileDialog.path}');
+								}, true);
+							}
 						}, true);
 					});
 					#else
@@ -5306,15 +5328,6 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		});
 	}
 
-	function cneChartName(path:String, chart:SwagSong):String
-	{
-		var p:String = path.replace('\\', '/');
-		var base:String = p.substr(p.lastIndexOf('/') + 1);
-		if(base.lastIndexOf('.') > 0) base = base.substr(0, base.lastIndexOf('.'));
-		var song:String = Paths.formatToSongPath(chart.song);
-		return (base == '' || base == song) ? '$song.json' : '$song-$base.json';
-	}
-
 	function saveChart(canQuickSave:Bool = true)
 	{
 		updateChartData();
@@ -5334,7 +5347,6 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		else
 		{
 			var chartName:String = Paths.formatToSongPath(PlayState.SONG.song) + '.json';
-			if(Song.chartPath == null && cneSaveName != null) chartName = cneSaveName;
 			if(Song.chartPath != null) chartName = Song.chartPath.substr(Song.chartPath.lastIndexOf('/')).trim();
 			#if mobile
 			StorageUtil.saveContent(chartName, chartData);
