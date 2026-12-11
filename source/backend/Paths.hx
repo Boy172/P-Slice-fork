@@ -90,31 +90,16 @@ class Paths
 	inline static public function music(key:String, ?modsAllowed:Bool = true):Sound
 		return returnSound('music/$key', modsAllowed);
 
-	static public function inst(song:String, ?modsAllowed:Bool = true):Sound
-	{
-		var songPath:String = formatToSongPath(song);
-		var snd:Sound = returnSound('$songPath/Inst', 'songs', modsAllowed, false);
-		if (snd == null)
-			snd = returnSound('$songPath/song/Inst', 'songs', modsAllowed, false);
-		if (snd == null)
-			snd = returnSound('$songPath/Inst', 'songs', modsAllowed);
-		return snd;
-	}
+	inline static public function inst(song:String, ?modsAllowed:Bool = true):Sound
+		return returnSound('${formatToSongPath(song)}/Inst', 'songs', modsAllowed);
 
-	static public function voices(song:String, postfix:String = null, ?modsAllowed:Bool = true):Sound
+	inline static public function voices(song:String, postfix:String = null, ?modsAllowed:Bool = true):Sound
 	{
-		var songPath:String = formatToSongPath(song);
-		var songKey:String = '$songPath/Voices';
-		var cneKey:String = '$songPath/song/Voices';
+		var songKey:String = '${formatToSongPath(song)}/Voices';
 		if (postfix != null)
-		{
 			songKey += '-' + postfix;
-			cneKey += '-' + postfix;
-		}
-		var snd:Sound = returnSound(songKey, 'songs', modsAllowed, false);
-		if (snd == null)
-			snd = returnSound(cneKey, 'songs', modsAllowed, false);
-		return snd;
+		// trace('songKey test: $songKey');
+		return returnSound(songKey, 'songs', modsAllowed, false);
 	}
 
 	inline static public function soundRandom(key:String, min:Int, max:Int, ?modsAllowed:Bool = true)
