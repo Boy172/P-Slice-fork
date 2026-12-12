@@ -15,7 +15,7 @@ class VSliceEvents extends BaseStage {
     private var tempTarget:Character;
     private var tempTimer:FlxTimer;
 
-    public static final NATIVE:Array<String> = ['FocusCamera', 'ZoomCamera', 'Zoom', 'ZoomEvent', 'PlayAnimation', 'ScrollSpeed', 'SetHealthIcon'];
+    public static final NATIVE:Array<String> = ['FocusCamera', 'ZoomCamera', 'Zoom', 'ZoomEvent', 'PlayAnimation', 'ScrollSpeed', 'SetHealthIcon', 'Camera Movement', 'Camera Bop'];
     public static final JSON_EVENTS:Array<String> = ['FocusCamera', 'ZoomCamera', 'PlayAnimation', 'ScrollSpeed', 'SetHealthIcon'];
     static final vKey:EReg = ~/^v\d+$/;
 
@@ -65,6 +65,10 @@ class VSliceEvents extends BaseStage {
                 zoomCameraEvent(value1, value2);
             case 'Zoom' | 'ZoomEvent':
                 zoomEvent(value1, value2);
+            case 'Camera Movement':
+                cameraMovementEvent(value1, value2);
+            case 'Camera Bop':
+                cameraBopEvent(value1);
             case 'PlayAnimation':
                 playAnimationEvent(value1, value2);
             case 'ScrollSpeed':
@@ -385,6 +389,62 @@ class VSliceEvents extends BaseStage {
             if (fn == null) return;
             game.tweenCameraToPosition(targetX, targetY, stepsToSeconds(duration), fn);
         }
+    }
+
+    static final cneEases:Array<String> = ['linear', 'back', 'bounce', 'circ', 'cube', 'elastic', 'expo', 'quad', 'quart', 'quint', 'sine', 'smoothstep', 'smootherstep'];
+
+    function cameraMovementEvent(value1:String, value2:String):Void {
+        var tokens:Array<String> = splitValues(value1).concat(splitValues(value2));
+        var target:Int = 0;
+        var tween:Bool = true;
+        var ease:String = 'CLASSIC';
+        var easeDir:String = 'In';
+        var numbers:Array<Float> = [];
+        for (i in 0...tokens.length) {
+            var token:String = tokens[i];
+            if (token.length == 0) continue;
+            var lower:String = token.toLowerCase();
+            var parsed:Float = Std.parseFloat(token);
+            if (i == 0 && !Math.isNaN(parsed)) target = Std.int(parsed);
+            else if (lower == 'true') tween = true;
+            else if (lower == 'false') tween = false;
+            else if (lower.startsWith('classic')) ease = 'CLASSIC';
+            else if (cneEases.contains(lower)) ease = token;
+            else if (lower == 'in') easeDir = 'In';
+            else if (lower == 'out') easeDir = 'Out';
+            else if (lower == 'inout') easeDir = 'InOut';
+            else if (!Math.isNaN(parsed)) numbers.push(parsed);
+        }
+        var steps:Float = numbers.length > 0 ? numbers[0] : 4;
+        var offsetX:Float = numbers.length > 1 ? numbers[1] : 0;
+        var offsetY:Float = numbers.length > 2 ? numbers[2] : 0;
+
+        var char:Int = target == 1 ? 0 : (target == 2 ? 2 : 1);
+        var point = game.getCameraFocusPoint(char);
+        if (point == null) return;
+        var targetX:Float = point.x + offsetX;
+        var targetY:Float = point.y + offsetY;
+        point.put();
+
+        if (!tween) {
+            game.tweenCameraToPosition(targetX, targetY, 0);
+        } else if (ease == 'CLASSIC') {
+            game.cancelCameraFollowTween();
+            game.resetCameraFollow(false);
+            game.isCameraOnForcedPos = true;
+            game.camFollow.setPosition(targetX, targetY);
+        } else {
+            game.tweenCameraToPosition(targetX, targetY, stepsToSeconds(steps), easeFunc(ease, easeDir));
+        }
+    }
+
+    function cameraBopEvent(value1:String):Void {
+        if (!ClientPrefs.data.camZooms) return;
+        var amount:Float = Std.parseFloat(value1);
+        if (Math.isNaN(amount)) amount = 0.1;
+        game.camZooming = true;
+        FlxG.camera.zoom += game.defaultCamZoom * 0.015 * amount;
+        game.camHUD.zoom += 0.03 * amount;
     }
 
     function zoomCameraEvent(value1:String, value2:String):Void {
